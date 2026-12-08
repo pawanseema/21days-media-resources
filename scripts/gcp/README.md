@@ -43,7 +43,31 @@ chmod +x scripts/gcp/*.sh
 | `bootstrap.sh` | **Once per GCP project/env**, or after adding new infra. Creates APIs, Artifact Registry, GCS bucket, runtime SA, IAM, secrets, uploads Chroma. |
 | `upload-chroma.sh` | After **local ingestion** changes (new videos indexed locally). |
 | `deploy.sh` | Every **release** (app/code change). Builds image + deploys Cloud Run revision. Default `RUN_MAX_INSTANCES=1` (safer for Chroma on GCS FUSE). Sets `ENABLE_CHROMA_WRITES=false` (prod read-only). |
-| `verify.sh` | After bootstrap or deploy; `--smoke` curls `/health`, `/api/ui-config`, and `/api/videos/related`. |
+| `verify.sh` | After bootstrap or deploy; `--smoke` curls `/health`, `/api/ui-config`, `/api/videos/related`, and `/api/centers/*`. |
+
+### SY Centers (local finder)
+
+Credentials stay in Secret Manager (`sycenters-app-key`, `sycenters-access-token`). Locally put the Client Key / Access Token in gitignored `sycenters_app_key.txt` and `sycenters_access_token.txt`, then:
+
+```bash
+./scripts/gcp/bootstrap.sh --update-secrets --skip-chroma-upload
+./scripts/gcp/deploy.sh
+```
+
+Smoke against a running service (local or Cloud Run):
+
+```bash
+# Nearby (GPS path) — San Jose area example
+curl -sS "$BASE/api/centers/nearby?lat=37.3382&lng=-121.8863&radiusKm=50" | python3 -m json.tool | head
+
+# City fallback
+curl -sS "$BASE/api/centers/search?q=Pune&radiusKm=50" | python3 -m json.tool | head
+
+# Detail (use an id from search/nearby)
+curl -sS "$BASE/api/centers/485" | python3 -m json.tool | head
+```
+
+A successful nearby or search response proves the SY credentials and `/cache` refresh work.
 
 ## Long-term workflow
 

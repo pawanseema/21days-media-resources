@@ -40,10 +40,14 @@ load_config() {
   CHROMA_LOCAL_DIR="${PROJECT_ROOT}/resources/chroma_free_store"
   OPENAI_KEY_PATH="${PROJECT_ROOT}/${OPENAI_KEY_FILE:-openai_api_key.txt}"
   YOUTUBE_KEY_PATH="${PROJECT_ROOT}/${YOUTUBE_KEY_FILE:-api_key.txt}"
+  SYCENTERS_APP_KEY_PATH="${PROJECT_ROOT}/${SYCENTERS_APP_KEY_FILE:-sycenters_app_key.txt}"
+  SYCENTERS_ACCESS_TOKEN_PATH="${PROJECT_ROOT}/${SYCENTERS_ACCESS_TOKEN_FILE:-sycenters_access_token.txt}"
   CHROMA_MOUNT_PATH="${CHROMA_MOUNT_PATH:-/mnt/chroma_data}"
   SECRET_OPENAI="${SECRET_OPENAI:-openai-api-key}"
   SECRET_YOUTUBE="${SECRET_YOUTUBE:-youtube-api-key}"
   SECRET_ADMIN="${SECRET_ADMIN:-admin-api-key}"
+  SECRET_SYCENTERS_APP="${SECRET_SYCENTERS_APP:-sycenters-app-key}"
+  SECRET_SYCENTERS_TOKEN="${SECRET_SYCENTERS_TOKEN:-sycenters-access-token}"
 }
 
 gcloud_project() {

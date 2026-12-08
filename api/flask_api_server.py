@@ -25,6 +25,13 @@ from api.live_sessions import (
 )
 from api.year_recordings import resolve_year_recordings
 from api.wisdom_topics import load_wisdom_topics
+from api.centers import (
+    default_radius_km,
+    get_center_detail,
+    nearby_centers,
+    search_centers,
+)
+from api.sycenters_client import SyCentersError
 
 app = Flask(__name__)
 
@@ -487,6 +494,89 @@ def api_wisdom_topics():
             "error": "Internal server error",
             "message": str(e),
         }), 500
+
+
+def _sycenters_error_response(exc: SyCentersError):
+    """Map upstream SY Centers failures without leaking auth headers."""
+    code = exc.status_code or 502
+    if code == 401:
+        return jsonify({"error": "SY Centers unauthorized"}), 502
+    if code == 404:
+        return jsonify({"error": "Center not found"}), 404
+    if code == 503:
+        return jsonify({"error": str(exc)}), 503
+    return jsonify({"error": "SY Centers unavailable"}), 502
+
+
+@app.route("/api/centers/nearby", methods=["GET"])
+def api_centers_nearby():
+    """
+    Centers near lat/lng within radiusKm (default 50).
+
+    Query: lat, lng, radiusKm?, limit?
+    """
+    try:
+        if request.args.get("lat") is None or request.args.get("lng") is None:
+            return jsonify({"error": "lat and lng are required"}), 400
+        lat = float(request.args.get("lat"))
+        lng = float(request.args.get("lng"))
+        if not (-90.0 <= lat <= 90.0) or not (-180.0 <= lng <= 180.0):
+            return jsonify({"error": "lat/lng out of range"}), 400
+
+        radius_raw = request.args.get("radiusKm")
+        radius_km = float(radius_raw) if radius_raw not in (None, "") else default_radius_km()
+        limit_raw = request.args.get("limit", 50)
+        limit = int(limit_raw)
+
+        payload = nearby_centers(lat, lng, radius_km=radius_km, limit=limit)
+        return jsonify(payload), 200
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
+    except SyCentersError as e:
+        return _sycenters_error_response(e)
+    except Exception as e:
+        print(f"Error in centers nearby endpoint: {e}", flush=True)
+        return jsonify({"error": "Internal server error", "message": str(e)}), 500
+
+
+@app.route("/api/centers/search", methods=["GET"])
+def api_centers_search():
+    """
+    City/name fallback search over the cached SY Centers list.
+
+    Query: q (required), radiusKm?, limit?
+    """
+    try:
+        q = (request.args.get("q") or "").strip()
+        if not q:
+            return jsonify({"error": "q is required"}), 400
+
+        radius_raw = request.args.get("radiusKm")
+        radius_km = float(radius_raw) if radius_raw not in (None, "") else default_radius_km()
+        limit_raw = request.args.get("limit", 50)
+        limit = int(limit_raw)
+
+        payload = search_centers(q, radius_km=radius_km, limit=limit)
+        return jsonify(payload), 200
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
+    except SyCentersError as e:
+        return _sycenters_error_response(e)
+    except Exception as e:
+        print(f"Error in centers search endpoint: {e}", flush=True)
+        return jsonify({"error": "Internal server error", "message": str(e)}), 500
+
+
+@app.route("/api/centers/<int:center_id>", methods=["GET"])
+def api_center_detail(center_id: int):
+    """Proxy SY Centers GET /centers/{id} with normalized list fields."""
+    try:
+        return jsonify(get_center_detail(center_id)), 200
+    except SyCentersError as e:
+        return _sycenters_error_response(e)
+    except Exception as e:
+        print(f"Error in center detail endpoint: {e}", flush=True)
+        return jsonify({"error": "Internal server error", "message": str(e)}), 500
 
 
 @app.route("/api/resources/ingest", methods=["POST"])

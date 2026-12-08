@@ -110,6 +110,8 @@ grant_bucket_role_with_retry "roles/storage.objectUser"
 # --- Secrets ---
 ensure_secret_from_file "${SECRET_OPENAI}" "${OPENAI_KEY_PATH}" "${UPDATE_SECRETS}"
 ensure_secret_from_file "${SECRET_YOUTUBE}" "${YOUTUBE_KEY_PATH}" "${UPDATE_SECRETS}"
+ensure_secret_from_file "${SECRET_SYCENTERS_APP}" "${SYCENTERS_APP_KEY_PATH}" "${UPDATE_SECRETS}"
+ensure_secret_from_file "${SECRET_SYCENTERS_TOKEN}" "${SYCENTERS_ACCESS_TOKEN_PATH}" "${UPDATE_SECRETS}"
 ensure_admin_secret "${UPDATE_SECRETS}"
 
 # --- Chroma upload (Phase 3 bundled for convenience) ---

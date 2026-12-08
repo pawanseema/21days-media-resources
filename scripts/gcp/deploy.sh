@@ -61,7 +61,8 @@ if ! bucket_exists; then
   exit 1
 fi
 
-for secret in "${SECRET_OPENAI}" "${SECRET_YOUTUBE}" "${SECRET_ADMIN}"; do
+for secret in "${SECRET_OPENAI}" "${SECRET_YOUTUBE}" "${SECRET_ADMIN}" \
+  "${SECRET_SYCENTERS_APP}" "${SECRET_SYCENTERS_TOKEN}"; do
   if ! secret_exists "${secret}"; then
     log_error "Secret missing: ${secret}. Run ./scripts/gcp/bootstrap.sh first."
     exit 1
@@ -98,7 +99,7 @@ gcloud beta run deploy "${SERVICE}" \
   --timeout="${RUN_TIMEOUT}" \
   --allow-unauthenticated \
   --set-env-vars="${ENV_VARS}" \
-  --set-secrets="OPENAI_API_KEY=${SECRET_OPENAI}:latest,YOUTUBE_API_KEY=${SECRET_YOUTUBE}:latest,ADMIN_API_KEY=${SECRET_ADMIN}:latest" \
+  --set-secrets="OPENAI_API_KEY=${SECRET_OPENAI}:latest,YOUTUBE_API_KEY=${SECRET_YOUTUBE}:latest,ADMIN_API_KEY=${SECRET_ADMIN}:latest,SYCENTERS_APP_KEY=${SECRET_SYCENTERS_APP}:latest,SYCENTERS_ACCESS_TOKEN=${SECRET_SYCENTERS_TOKEN}:latest" \
   --add-volume="mount-path=${CHROMA_MOUNT_PATH},type=cloud-storage,bucket=${BUCKET},readonly=false"
 
 SERVICE_URL="$(gcloud run services describe "${SERVICE}" \

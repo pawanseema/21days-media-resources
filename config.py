@@ -45,6 +45,40 @@ def load_openai_api_key(file_path="openai_api_key.txt"):
     return key
 
 
+def load_sycenters_app_key(file_path="sycenters_app_key.txt"):
+    """Load SY Centers app (Client) key from env or local file."""
+    env_key = os.environ.get("SYCENTERS_APP_KEY", "").strip()
+    if env_key:
+        return env_key
+
+    project_root = _get_project_root()
+    full_path = os.path.join(project_root, file_path)
+    key = _read_key_file(full_path, "SY Centers app key")
+    if key is None:
+        print(
+            "   Set SYCENTERS_APP_KEY or create 'sycenters_app_key.txt' "
+            "with the Client Key from info@sycenters.org."
+        )
+    return key
+
+
+def load_sycenters_access_token(file_path="sycenters_access_token.txt"):
+    """Load SY Centers access token from env or local file."""
+    env_key = os.environ.get("SYCENTERS_ACCESS_TOKEN", "").strip()
+    if env_key:
+        return env_key
+
+    project_root = _get_project_root()
+    full_path = os.path.join(project_root, file_path)
+    key = _read_key_file(full_path, "SY Centers access token")
+    if key is None:
+        print(
+            "   Set SYCENTERS_ACCESS_TOKEN or create 'sycenters_access_token.txt' "
+            "with the Access Token from info@sycenters.org."
+        )
+    return key
+
+
 def get_chroma_dir():
     """Chroma persist directory: CHROMA_PERSIST_DIR env or resources/chroma_free_store."""
     override = os.environ.get("CHROMA_PERSIST_DIR", "").strip()

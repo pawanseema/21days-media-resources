@@ -151,6 +151,32 @@ PY
     fi
   done
 
+  # --- SY Centers finder (server-side cache + nearby/search) ---
+  local centers_file="${tmp_dir}/centers_nearby.json"
+  local centers_http
+  centers_http="$(curl -sS -o "${centers_file}" -w '%{http_code}' \
+    "${base_url}/api/centers/nearby?lat=37.3382&lng=-121.8863&radiusKm=50" || true)"
+  if [[ "${centers_http}" == "200" ]]; then
+    if python3 - "${centers_file}" <<'PY'
+import json, sys
+with open(sys.argv[1]) as f:
+    data = json.load(f)
+if not isinstance(data.get("results"), list):
+    raise SystemExit(1)
+if "count" not in data:
+    raise SystemExit(1)
+PY
+    then
+      log_info "OK  GET /api/centers/nearby"
+    else
+      smoke_fail "GET /api/centers/nearby invalid payload"
+    fi
+  elif [[ "${centers_http}" == "503" || "${centers_http}" == "502" ]]; then
+    log_warn "WARN GET /api/centers/nearby (HTTP ${centers_http}; SY credentials or upstream?)"
+  else
+    smoke_fail "GET /api/centers/nearby (HTTP ${centers_http})"
+  fi
+
   # --- /api/videos/related (behavior depends on ENABLE_MORE_LIKE_THIS) ---
   local related_file="${tmp_dir}/related.json"
   local related_http
@@ -214,6 +240,8 @@ check "runtime service account ${RUNTIME_SA}" service_account_exists
 check "secret ${SECRET_OPENAI}" secret_exists "${SECRET_OPENAI}"
 check "secret ${SECRET_YOUTUBE}" secret_exists "${SECRET_YOUTUBE}"
 check "secret ${SECRET_ADMIN}" secret_exists "${SECRET_ADMIN}"
+check "secret ${SECRET_SYCENTERS_APP}" secret_exists "${SECRET_SYCENTERS_APP}"
+check "secret ${SECRET_SYCENTERS_TOKEN}" secret_exists "${SECRET_SYCENTERS_TOKEN}"
 
 OBJECT_COUNT="$(gcloud storage ls "gs://${BUCKET}/" 2>/dev/null | wc -l | tr -d ' ')"
 if [[ "${OBJECT_COUNT}" -gt 0 ]]; then
