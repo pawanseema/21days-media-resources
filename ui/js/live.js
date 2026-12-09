@@ -82,7 +82,9 @@ function sessionCard(session) {
 
   return `
     <article class="surface-card">
-      ${live ? `<span class="live-badge">LIVE</span>` : `<span class="upcoming-badge">Upcoming</span>`}
+      ${live
+        ? `<span class="live-badge">LIVE</span>`
+        : `<div class="upcoming-heading"><span class="upcoming-badge">Upcoming</span><span class="upcoming-aside">Online Meetings</span></div>`}
       <h2 style="margin:12px 0 8px">${title}</h2>
       ${channel ? `<div class="meta-line">${escapeHtml(channel)}</div>` : ""}
       ${dateLabel ? `<div class="meta-line">${escapeHtml(dateLabel)}</div>` : ""}
@@ -100,6 +102,210 @@ function emptyCard() {
       <p class="muted" style="margin:0">We look ahead 72 hours for the next stream.</p>
     </article>
   `;
+}
+
+function formatCenterTimeHour(timeHour) {
+  const value = Number(timeHour);
+  if (!Number.isFinite(value)) return "";
+  const hour = Math.floor(value / 100);
+  const minute = value % 100;
+  if (hour < 0 || hour > 23 || minute < 0 || minute > 59) return "";
+  const suffix = hour >= 12 ? "PM" : "AM";
+  const hour12 = hour % 12 === 0 ? 12 : hour % 12;
+  return `${hour12}:${String(minute).padStart(2, "0")} ${suffix}`;
+}
+
+function titleCaseDay(raw) {
+  const text = String(raw || "").trim();
+  if (!text) return "";
+  const lower = text.toLowerCase();
+  return lower.charAt(0).toUpperCase() + lower.slice(1);
+}
+
+function centerPlace(center) {
+  return [center.district, center.state].filter((part) => String(part || "").trim()).join(", ");
+}
+
+function centerWhen(center) {
+  const day = titleCaseDay(center.timeDay);
+  const time = formatCenterTimeHour(center.timeHour);
+  if (!day) return time;
+  if (!time) return day;
+  return `${day} · ${time}`;
+}
+
+function centerDistance(center) {
+  const km = Number(center.distanceKm);
+  if (!Number.isFinite(km)) return "";
+  return `${km.toFixed(1)} km`;
+}
+
+/** Center detail HTML, keyed by id, so open/close does not call the API again. */
+const centerDetailCache = new Map();
+const centerDetailPending = new Map();
+
+function centerRow(center) {
+  const place = centerPlace(center);
+  const when = centerWhen(center);
+  const distance = centerDistance(center);
+  return `
+    <div class="nearby-center" data-center-id="${escapeHtml(center.id)}">
+      <div class="nearby-center-head">
+        <div>
+          <div style="font-weight:700">${escapeHtml(center.name || "Meditation center")}</div>
+          ${place ? `<div class="muted" style="font-size:13px">${escapeHtml(place)}</div>` : ""}
+          ${when ? `<div class="muted" style="font-size:13px">${escapeHtml(when)}</div>` : ""}
+          ${distance ? `<div class="muted" style="font-size:13px">${escapeHtml(distance)}</div>` : ""}
+        </div>
+        <button type="button" class="nearby-chevron" aria-expanded="false" aria-label="Show details"></button>
+      </div>
+      <div class="nearby-detail" hidden></div>
+    </div>
+  `;
+}
+
+function inPersonSection() {
+  return `
+    <details class="session-tile" id="inPersonTile" style="margin-top:18px">
+      <summary>
+        <span class="upcoming-heading">
+          <span class="upcoming-badge">Upcoming</span>
+          <span class="upcoming-aside">In-person Meetings near me</span>
+        </span>
+      </summary>
+      <div id="inPersonBody"></div>
+    </details>
+  `;
+}
+
+function currentPosition() {
+  return new Promise((resolve) => {
+    if (!navigator.geolocation) {
+      resolve(null);
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const lat = position.coords && position.coords.latitude;
+        const lng = position.coords && position.coords.longitude;
+        if (lat == null || lng == null) resolve(null);
+        else resolve({ lat, lng });
+      },
+      () => resolve(null),
+      { enableHighAccuracy: false, timeout: 20000 }
+    );
+  });
+}
+
+function detailLine(text) {
+  if (!text) return "";
+  return `<div class="muted" style="font-size:13px">${escapeHtml(text)}</div>`;
+}
+
+async function loadNearbyCenters() {
+  const body = document.getElementById("inPersonBody");
+  if (!body) return;
+  body.innerHTML = `<p class="muted" style="margin:0;padding:0 12px 12px">Finding centers near you…</p>`;
+  const location = await currentPosition();
+  if (!document.getElementById("inPersonBody")) return;
+  if (!location) {
+    body.innerHTML = `
+      <p class="muted" style="margin:0;padding:0 12px 8px">Location is off. Allow location to find centers near you.</p>
+      <p style="margin:0;padding:0 12px 12px"><button type="button" class="btn secondary" id="inPersonRetry">Retry</button></p>
+    `;
+    const retry = document.getElementById("inPersonRetry");
+    if (retry) retry.addEventListener("click", loadNearbyCenters);
+    return;
+  }
+
+  try {
+    const { data } = await fetchJson(
+      `/api/centers/nearby?lat=${encodeURIComponent(location.lat)}&lng=${encodeURIComponent(location.lng)}&radiusKm=50`
+    );
+    const results = Array.isArray(data.results) ? data.results : [];
+    if (!results.length) {
+      body.innerHTML = `<p class="muted" style="margin:0;padding:0 12px 12px">No centers within 50 km.</p>`;
+      return;
+    }
+    body.innerHTML = results.map(centerRow).join("");
+    body.querySelectorAll(".nearby-chevron").forEach((button) => {
+      button.addEventListener("click", () => {
+        const row = button.closest(".nearby-center");
+        if (row) toggleCenterDetail(row, button);
+      });
+    });
+  } catch (_) {
+    body.innerHTML = `
+      <p class="muted" style="margin:0;padding:0 12px 8px">Could not load nearby centers.</p>
+      <p style="margin:0;padding:0 12px 12px"><button type="button" class="btn secondary" id="inPersonRetry">Retry</button></p>
+    `;
+    const retry = document.getElementById("inPersonRetry");
+    if (retry) retry.addEventListener("click", loadNearbyCenters);
+  }
+}
+
+function centerDetailHtml(data) {
+  const detail = data.detail || {};
+  const lat = data.lat;
+  const lng = data.lng;
+  const maps =
+    lat != null && lng != null
+      ? `<div style="margin-top:6px"><a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(lat)},${encodeURIComponent(lng)}" target="_blank" rel="noopener noreferrer" style="font-weight:700;font-size:13px">Open in Maps</a></div>`
+      : "";
+  return `
+    ${detailLine(detail.address || "")}
+    ${detailLine(detail.contact_1_name || "")}
+    ${detailLine(detail.contact_1_phone || "")}
+    ${detailLine(detail.contact_1_email || "")}
+    ${maps}
+  `;
+}
+
+function loadCenterDetailHtml(id) {
+  if (centerDetailCache.has(id)) return Promise.resolve(centerDetailCache.get(id));
+  if (centerDetailPending.has(id)) return centerDetailPending.get(id);
+  const pending = fetchJson(`/api/centers/${encodeURIComponent(id)}`)
+    .then(({ data }) => {
+      const html = centerDetailHtml(data);
+      centerDetailCache.set(id, html);
+      return html;
+    })
+    .finally(() => {
+      centerDetailPending.delete(id);
+    });
+  centerDetailPending.set(id, pending);
+  return pending;
+}
+
+async function toggleCenterDetail(row, button) {
+  const host = row.querySelector(".nearby-detail");
+  const open = button.getAttribute("aria-expanded") === "true";
+  if (open) {
+    host.hidden = true;
+    button.setAttribute("aria-expanded", "false");
+    button.setAttribute("aria-label", "Show details");
+    return;
+  }
+  button.setAttribute("aria-expanded", "true");
+  button.setAttribute("aria-label", "Hide details");
+  host.hidden = false;
+  const id = row.dataset.centerId;
+  if (centerDetailCache.has(id)) {
+    host.innerHTML = centerDetailCache.get(id);
+    return;
+  }
+  if (!host.dataset.loaded) {
+    host.innerHTML = `<div class="muted" style="font-size:13px">Loading…</div>`;
+  }
+  try {
+    const html = await loadCenterDetailHtml(id);
+    if (button.getAttribute("aria-expanded") !== "true") return;
+    host.innerHTML = html;
+    host.dataset.loaded = "1";
+  } catch (_) {
+    if (button.getAttribute("aria-expanded") !== "true") return;
+    host.innerHTML = `<div class="muted" style="font-size:13px">Could not load the center details.</div>`;
+  }
 }
 
 function recentCard(item) {
@@ -178,6 +384,7 @@ export async function showLive() {
         ? items.map(recentCard).join("")
         : `<p class="muted">No recent recordings in the last 72 hours.</p>`}
     </div>
+    ${inPersonSection()}
   `;
 
   const retry = document.getElementById("liveRetry");
@@ -196,6 +403,16 @@ export async function showLive() {
   panel.querySelectorAll("[data-recent-id]").forEach((card, index) => {
     card.addEventListener("click", () => openYouTube(items[index]));
   });
+
+  const inPerson = document.getElementById("inPersonTile");
+  if (inPerson) {
+    inPerson.addEventListener("toggle", () => {
+      if (inPerson.open && !inPerson.dataset.loaded) {
+        inPerson.dataset.loaded = "1";
+        loadNearbyCenters();
+      }
+    });
+  }
 
   if (session) {
     startCountdownTimer(session.starts_at, session.status === "live");
