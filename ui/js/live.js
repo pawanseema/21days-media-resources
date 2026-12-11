@@ -134,10 +134,13 @@ function centerWhen(center) {
   return `${day} · ${time}`;
 }
 
+const DEFAULT_RADIUS_MILES = 50;
+const MILES_TO_KM = 1.60934;
+
 function centerDistance(center) {
   const km = Number(center.distanceKm);
   if (!Number.isFinite(km)) return "";
-  return `${km.toFixed(1)} km`;
+  return `${(km / MILES_TO_KM).toFixed(1)} mi`;
 }
 
 /** Center detail HTML, keyed by id, so open/close does not call the API again. */
@@ -267,9 +270,6 @@ function bindCenterMoreLinks(root) {
     });
   });
 }
-
-const DEFAULT_RADIUS_MILES = 50;
-const MILES_TO_KM = 1.60934;
 
 function radiusMilesFromInput() {
   const input = document.getElementById("inPersonRadius");
