@@ -583,49 +583,150 @@
 }
 
 .nearby-center-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
+  display: block;
 }
 
-.nearby-chevron {
-  flex: 0 0 auto;
-  width: 32px;
-  height: 32px;
-  margin-top: 2px;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  cursor: pointer;
-  position: relative;
+.nearby-more-link {
+  display: inline-block;
+  margin-top: 4px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: underline;
 }
 
-.nearby-chevron::after {
-  content: "";
-  position: absolute;
-  left: 50%;
-  top: 46%;
-  width: 0.55em;
-  height: 0.55em;
-  border-right: 2.5px solid var(--ink);
-  border-bottom: 2.5px solid var(--ink);
-  transform: translate(-50%, -50%) rotate(45deg);
-  opacity: 0.55;
-  transition: transform 0.15s ease;
-}
-
-.nearby-chevron[aria-expanded="true"]::after {
-  top: 54%;
-  transform: translate(-50%, -50%) rotate(-135deg);
-}
-
-.nearby-chevron:hover {
-  background: rgba(19, 59, 91, 0.06);
+.nearby-more-link:hover {
+  color: var(--muted-ink);
 }
 
 .nearby-detail {
-  padding: 8px 0 0;
+  padding: 4px 0 0;
+}
+
+.nearby-body {
+  padding: 0 16px 16px;
+}
+
+.nearby-status {
+  margin: 0 0 8px;
+  font-weight: 700;
+}
+
+.nearby-status.muted {
+  font-weight: 400;
+}
+
+.nearby-city-form {
+  margin-top: 10px;
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.nearby-city-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1.6px solid rgba(218, 233, 237, 0.95);
+  border-radius: 14px;
+  padding: 4px 8px 4px 12px;
+}
+
+.nearby-city-field:focus-within {
+  border-color: var(--ink);
+}
+
+.nearby-city-field input {
+  flex: 1;
+  border: 0;
+  outline: none;
+  font: inherit;
+  font-size: 16px;
+  padding: 10px 4px;
+  background: transparent;
+  color: var(--ink);
+}
+
+.nearby-city-field input[type="search"]::-webkit-search-cancel-button,
+.nearby-city-field input[type="search"]::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+  display: none;
+}
+
+.nearby-within {
+  flex: 0 0 auto;
+  align-self: center;
+  color: var(--muted-ink);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.nearby-radius-field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 92px;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1.6px solid rgba(218, 233, 237, 0.95);
+  border-radius: 14px;
+  padding: 4px 10px;
+  color: var(--muted-ink);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.nearby-radius-field input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 400;
+  padding: 10px 0;
+  background: transparent;
+  color: var(--ink);
+}
+
+.nearby-radius-field:focus-within {
+  border-color: var(--ink);
+}
+
+.nearby-city-submit {
+  flex: 0 0 auto;
+  border: 1.6px solid var(--ink);
+  border-radius: 14px;
+  background: var(--ink);
+  color: #fff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  padding: 0 14px;
+  cursor: pointer;
+}
+
+.nearby-use-location {
+  margin: 10px 0 0;
+}
+
+.nearby-use-location-btn {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: left;
+}
+
+.nearby-use-location-btn:hover {
+  text-decoration: underline;
 }
 
 .wisdom-card {

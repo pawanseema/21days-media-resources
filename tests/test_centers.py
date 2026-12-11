@@ -105,18 +105,47 @@ class CentersHelpersTests(unittest.TestCase):
         ids = [r["id"] for r in payload["results"]]
         self.assertEqual(ids, [3])
 
-    def test_search_city_uses_centroid_and_radius(self):
-        # Pune matches → centroid near Pune; Oakland far away stays out of 50km
+    @patch("api.geocode.geocode_city")
+    def test_search_city_geocodes_then_nearby(self, mock_geocode):
+        from api.geocode import GeocodedPlace
+
+        mock_geocode.return_value = GeocodedPlace(
+            lat=18.52,
+            lng=73.85,
+            display_name="Pune, Maharashtra, India",
+        )
         payload = search_centers("Pune", radius_km=50)
         ids = [r["id"] for r in payload["results"]]
         self.assertEqual(set(ids), {1, 2})
         self.assertTrue(all("distanceKm" in r for r in payload["results"]))
+        self.assertEqual(payload["query"]["geocodeStatus"], "ok")
         self.assertIn("resolvedLat", payload["query"])
+        mock_geocode.assert_called_once()
 
-    def test_search_no_match(self):
+    @patch("api.geocode.geocode_city")
+    def test_search_tracy_finds_nearby_california_centers(self, mock_geocode):
+        from api.geocode import GeocodedPlace
+
+        # Tracy, CA — no fixture center is named Tracy.
+        mock_geocode.return_value = GeocodedPlace(
+            lat=37.73855,
+            lng=-121.42014,
+            display_name="Tracy, San Joaquin County, California, United States",
+        )
+        payload = search_centers("Tracy", radius_km=250 * 1.60934)
+        ids = [r["id"] for r in payload["results"]]
+        self.assertIn(3, ids)  # San Jose
+        self.assertIn(4, ids)  # Oakland
+        self.assertNotIn(1, ids)  # Pune
+        self.assertEqual(payload["query"]["geocodeStatus"], "ok")
+
+    @patch("api.geocode.geocode_city")
+    def test_search_no_match(self, mock_geocode):
+        mock_geocode.return_value = None
         payload = search_centers("Atlantis", radius_km=50)
         self.assertEqual(payload["count"], 0)
         self.assertEqual(payload["results"], [])
+        self.assertEqual(payload["query"]["geocodeStatus"], "not_found")
 
     def test_search_requires_query(self):
         with self.assertRaises(ValueError):

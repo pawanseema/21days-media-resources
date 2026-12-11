@@ -31,6 +31,7 @@ from api.centers import (
     nearby_centers,
     search_centers,
 )
+from api.geocode import GeocodeError
 from api.sycenters_client import SyCentersError
 
 app = Flask(__name__)
@@ -542,9 +543,10 @@ def api_centers_nearby():
 @app.route("/api/centers/search", methods=["GET"])
 def api_centers_search():
     """
-    City/name fallback search over the cached SY Centers list.
+    Geocode city q, then return cached SY Centers within radiusKm of that point.
 
-    Query: q (required), radiusKm?, limit?
+    Query: q (required), radiusKm?, limit?, lat?, lng?
+    Optional lat/lng bias picks the nearest duplicate city (Tracy CA vs MN).
     """
     try:
         q = (request.args.get("q") or "").strip()
@@ -556,10 +558,31 @@ def api_centers_search():
         limit_raw = request.args.get("limit", 50)
         limit = int(limit_raw)
 
-        payload = search_centers(q, radius_km=radius_km, limit=limit)
+        bias_lat = None
+        bias_lng = None
+        lat_raw = request.args.get("lat")
+        lng_raw = request.args.get("lng")
+        if lat_raw not in (None, "") or lng_raw not in (None, ""):
+            if lat_raw in (None, "") or lng_raw in (None, ""):
+                return jsonify({"error": "lat and lng must both be provided"}), 400
+            bias_lat = float(lat_raw)
+            bias_lng = float(lng_raw)
+            if not (-90.0 <= bias_lat <= 90.0) or not (-180.0 <= bias_lng <= 180.0):
+                return jsonify({"error": "lat/lng out of range"}), 400
+
+        payload = search_centers(
+            q,
+            radius_km=radius_km,
+            limit=limit,
+            bias_lat=bias_lat,
+            bias_lng=bias_lng,
+        )
         return jsonify(payload), 200
     except ValueError as e:
         return jsonify({"error": str(e)}), 400
+    except GeocodeError as e:
+        print(f"Geocode error in centers search: {e}", flush=True)
+        return jsonify({"error": "Geocoding unavailable"}), 502
     except SyCentersError as e:
         return _sycenters_error_response(e)
     except Exception as e:

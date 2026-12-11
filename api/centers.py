@@ -1,5 +1,5 @@
 """
-In-memory SY Centers cache with nearby + city search helpers.
+In-memory SY Centers cache with nearby + geocoded city search helpers.
 """
 
 from __future__ import annotations
@@ -167,43 +167,22 @@ def nearby_centers(
     }
 
 
-def _text_matches(centers: List[Dict[str, Any]], query: str) -> List[Dict[str, Any]]:
-    needle = query.strip().casefold()
-    if not needle:
-        return []
-    hits = []
-    for raw in centers:
-        hay = " ".join(
-            [
-                str(raw.get("district") or ""),
-                str(raw.get("name") or ""),
-                str(raw.get("state") or ""),
-                str(raw.get("country") or ""),
-            ]
-        ).casefold()
-        if needle in hay:
-            hits.append(raw)
-    return hits
-
-
-def _centroid(points: List[Tuple[float, float]]) -> Optional[Tuple[float, float]]:
-    if not points:
-        return None
-    lat = sum(p[0] for p in points) / len(points)
-    lng = sum(p[1] for p in points) / len(points)
-    return (lat, lng)
-
-
 def search_centers(
     query: str,
     *,
     radius_km: Optional[float] = None,
     limit: int = 50,
+    bias_lat: Optional[float] = None,
+    bias_lng: Optional[float] = None,
 ) -> Dict[str, Any]:
     """
-    City/name search: match district/name/state/country, then optionally
-    expand to all centers within radiusKm of the matched centroid.
+    City search: geocode q to lat/lng, then nearby within radiusKm.
+
+    Does not require a SY Center named after the city. Optional bias_lat /
+    bias_lng pick the nearest duplicate city (Tracy CA vs Tracy MN).
     """
+    from api.geocode import geocode_city
+
     q = (query or "").strip()
     if not q:
         raise ValueError("q is required")
@@ -212,55 +191,28 @@ def search_centers(
         raise ValueError("radiusKm must be positive")
     limit = max(1, min(int(limit or 50), 200))
 
-    centers = ensure_cache()
-    matches = _text_matches(centers, q)
-    if not matches:
+    place = geocode_city(q, bias_lat=bias_lat, bias_lng=bias_lng)
+    if place is None:
         return {
-            "query": {"q": q, "radiusKm": radius},
+            "query": {
+                "q": q,
+                "radiusKm": radius,
+                "geocodeStatus": "not_found",
+            },
             "count": 0,
             "results": [],
         }
 
-    coords: List[Tuple[float, float]] = []
-    for raw in matches:
-        clat = _as_float(raw.get("lat"))
-        clng = _as_float(raw.get("lng"))
-        if clat is not None and clng is not None:
-            coords.append((clat, clng))
-
-    center_point = _centroid(coords)
-    if center_point is None:
-        # No usable coords — return pure text matches.
-        results = [normalize_list_card(raw) for raw in matches[:limit]]
-        return {
-            "query": {"q": q, "radiusKm": radius},
-            "count": len(results),
-            "results": results,
-        }
-
-    lat, lng = center_point
-    scored: List[Tuple[float, Dict[str, Any]]] = []
-    for raw in centers:
-        clat = _as_float(raw.get("lat"))
-        clng = _as_float(raw.get("lng"))
-        if clat is None or clng is None:
-            continue
-        dist = haversine_km(lat, lng, clat, clng)
-        if dist <= radius:
-            scored.append((dist, normalize_list_card(raw, distance_km=dist)))
-
-    scored.sort(key=lambda item: (item[0], str(item[1].get("name") or "").casefold()))
-    results = [card for _, card in scored[:limit]]
-    return {
-        "query": {
-            "q": q,
-            "radiusKm": radius,
-            "resolvedLat": round(lat, 6),
-            "resolvedLng": round(lng, 6),
-        },
-        "count": len(results),
-        "results": results,
+    payload = nearby_centers(place.lat, place.lng, radius_km=radius, limit=limit)
+    payload["query"] = {
+        "q": q,
+        "radiusKm": radius,
+        "resolvedLat": round(place.lat, 6),
+        "resolvedLng": round(place.lng, 6),
+        "resolvedName": place.display_name,
+        "geocodeStatus": "ok",
     }
+    return payload
 
 
 def get_center_detail(center_id: int) -> Dict[str, Any]:

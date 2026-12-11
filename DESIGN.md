@@ -49,7 +49,8 @@ This project is a **Sahaja Yoga–oriented discovery stack** that:
 │   ├── year_recordings.py
 │   ├── wisdom_topics.py       # GET /api/wisdom/topics
 │   ├── sycenters_client.py    # SY Centers HTTP client (secrets server-side)
-│   └── centers.py             # Cache + nearby/city search over SY Centers
+│   ├── geocode.py             # Nominatim city → lat/lng (city search)
+│   └── centers.py             # Cache + nearby / geocoded city search
 ├── config/
 │   ├── live_sessions.json
 │   ├── year_playlists.json
@@ -333,7 +334,7 @@ Uses **fused** scoring from `postprocess.py` (embedding + keyword + rank positio
 | GET | `/api/recordings` | Year playlist sliced into sessions |
 | GET | `/api/wisdom/topics` | Shared Wisdom tab topics |
 | GET | `/api/centers/nearby` | SY Centers near `lat`/`lng` within `radiusKm` (default 50) |
-| GET | `/api/centers/search` | City/name search over cached SY Centers (`q`, optional `radiusKm`) |
+| GET | `/api/centers/search` | Geocode city `q`, then SY Centers within `radiusKm` of that point (optional `lat`/`lng` bias) |
 | GET | `/api/centers/<id>` | One center detail (proxied from SY Centers) |
 | GET | `/api/videos/<video_id>/chapters` | Chroma chapters for one video |
 | POST | `/api/recommendations/daily-meditation` | Today's Meditation clip (music section + practice duration) |
@@ -409,6 +410,8 @@ Implemented with OpenAI chat models and structured prompts in `video_search.py` 
 | Live sessions | `config/live_sessions.json` |
 | Year playlists | `config/year_playlists.json` |
 | Wisdom topics | `config/wisdom_topics.json` |
+| SY Centers cache | In-memory from `sycenters.org/api/cache`; TTL `CENTERS_CACHE_TTL_HOURS` (default 24) |
+| City geocode | Nominatim (`GEOCODE_URL`, `GEOCODE_USER_AGENT`); in-memory TTL `GEOCODE_CACHE_TTL_HOURS` |
 
 ---
 

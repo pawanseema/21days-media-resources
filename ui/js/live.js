@@ -157,9 +157,9 @@ function centerRow(center) {
           ${when ? `<div class="muted" style="font-size:13px">${escapeHtml(when)}</div>` : ""}
           ${distance ? `<div class="muted" style="font-size:13px">${escapeHtml(distance)}</div>` : ""}
         </div>
-        <button type="button" class="nearby-chevron" aria-expanded="false" aria-label="Show details"></button>
       </div>
       <div class="nearby-detail" hidden></div>
+      <a href="#" class="nearby-more-link" aria-expanded="false">Show More</a>
     </div>
   `;
 }
@@ -170,10 +170,32 @@ function inPersonSection() {
       <summary>
         <span class="upcoming-heading">
           <span class="upcoming-badge">Upcoming</span>
-          <span class="upcoming-aside">In-person Meetings near me</span>
+          <span class="upcoming-aside">In-person meetings at nearby Sahaja Yoga Centers</span>
         </span>
       </summary>
-      <div id="inPersonBody"></div>
+      <div class="nearby-body">
+        <div id="inPersonResults"></div>
+        <form class="nearby-city-form" id="inPersonCityForm">
+          <label class="nearby-city-field">
+            <span class="search-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="11" cy="11" r="7"></circle>
+                <path d="M20 20l-3.5-3.5"></path>
+              </svg>
+            </span>
+            <input id="inPersonCity" type="search" enterkeyhint="search" autocomplete="off" placeholder="Find Sahaja Yoga Centers near a city">
+          </label>
+          <span class="nearby-within">within</span>
+          <label class="nearby-radius-field">
+            <input id="inPersonRadius" type="number" min="1" step="1" value="50" inputmode="decimal" aria-label="Search radius in miles">
+            <span>mi</span>
+          </label>
+          <button type="submit" class="nearby-city-submit">Search</button>
+        </form>
+        <p class="nearby-use-location" id="inPersonUseLocation" hidden>
+          <button type="button" class="nearby-use-location-btn" id="inPersonUseLocationBtn">Use my location to see Sahaja Yoga Centers near me</button>
+        </p>
+      </div>
     </details>
   `;
 }
@@ -202,19 +224,87 @@ function detailLine(text) {
   return `<div class="muted" style="font-size:13px">${escapeHtml(text)}</div>`;
 }
 
+const LOCATION_OFF_MESSAGE =
+  "Turn on location to find Sahaja Yoga Centers near you.";
+
+function inPersonTileEl() {
+  return document.getElementById("inPersonTile");
+}
+
+function inPersonResultsEl() {
+  return document.getElementById("inPersonResults");
+}
+
+function inPersonMode() {
+  return inPersonTileEl()?.dataset.mode || "nearby";
+}
+
+function setInPersonMode(mode) {
+  const tile = inPersonTileEl();
+  if (tile) tile.dataset.mode = mode;
+}
+
+function inPersonBusy() {
+  return inPersonTileEl()?.dataset.busy === "1";
+}
+
+function setInPersonBusy(busy) {
+  const tile = inPersonTileEl();
+  if (tile) tile.dataset.busy = busy ? "1" : "";
+}
+
+function setUseLocationVisible(visible) {
+  const wrap = document.getElementById("inPersonUseLocation");
+  if (wrap) wrap.hidden = !visible;
+}
+
+function bindCenterMoreLinks(root) {
+  root.querySelectorAll(".nearby-more-link").forEach((link) => {
+    link.addEventListener("click", (event) => {
+      event.preventDefault();
+      const row = link.closest(".nearby-center");
+      if (row) toggleCenterDetail(row, link);
+    });
+  });
+}
+
+const DEFAULT_RADIUS_MILES = 50;
+const MILES_TO_KM = 1.60934;
+
+function radiusMilesFromInput() {
+  const input = document.getElementById("inPersonRadius");
+  const parsed = Number(input && input.value);
+  if (!Number.isFinite(parsed) || parsed <= 0) return DEFAULT_RADIUS_MILES;
+  return parsed;
+}
+
+function renderCenterResults(status, results, { muted = false } = {}) {
+  const host = inPersonResultsEl();
+  if (!host) return;
+  const statusClass = muted ? "muted nearby-status" : "nearby-status";
+  const list = Array.isArray(results) ? results : [];
+  host.innerHTML = `
+    <p class="${statusClass}">${escapeHtml(status)}</p>
+    ${list.map(centerRow).join("")}
+  `;
+  bindCenterMoreLinks(host);
+}
+
 async function loadNearbyCenters() {
-  const body = document.getElementById("inPersonBody");
-  if (!body) return;
-  body.innerHTML = `<p class="muted" style="margin:0;padding:0 12px 12px">Finding centers near you…</p>`;
+  const host = inPersonResultsEl();
+  if (!host || inPersonBusy()) return;
+  setInPersonBusy(true);
+  setInPersonMode("nearby");
+  setUseLocationVisible(false);
+  host.innerHTML = `<p class="muted nearby-status">Finding Sahaja Yoga Centers near you…</p>`;
   const location = await currentPosition();
-  if (!document.getElementById("inPersonBody")) return;
+  if (!inPersonResultsEl()) {
+    setInPersonBusy(false);
+    return;
+  }
   if (!location) {
-    body.innerHTML = `
-      <p class="muted" style="margin:0;padding:0 12px 8px">Location is off. Allow location to find centers near you.</p>
-      <p style="margin:0;padding:0 12px 12px"><button type="button" class="btn secondary" id="inPersonRetry">Retry</button></p>
-    `;
-    const retry = document.getElementById("inPersonRetry");
-    if (retry) retry.addEventListener("click", loadNearbyCenters);
+    renderCenterResults(LOCATION_OFF_MESSAGE, [], { muted: true });
+    setInPersonBusy(false);
     return;
   }
 
@@ -224,23 +314,75 @@ async function loadNearbyCenters() {
     );
     const results = Array.isArray(data.results) ? data.results : [];
     if (!results.length) {
-      body.innerHTML = `<p class="muted" style="margin:0;padding:0 12px 12px">No centers within 50 km.</p>`;
-      return;
+      renderCenterResults("No Sahaja Yoga Centers found nearby.", [], { muted: true });
+    } else {
+      renderCenterResults("Sahaja Yoga Centers near me", results);
     }
-    body.innerHTML = results.map(centerRow).join("");
-    body.querySelectorAll(".nearby-chevron").forEach((button) => {
-      button.addEventListener("click", () => {
-        const row = button.closest(".nearby-center");
-        if (row) toggleCenterDetail(row, button);
-      });
-    });
   } catch (_) {
-    body.innerHTML = `
-      <p class="muted" style="margin:0;padding:0 12px 8px">Could not load nearby centers.</p>
-      <p style="margin:0;padding:0 12px 12px"><button type="button" class="btn secondary" id="inPersonRetry">Retry</button></p>
-    `;
-    const retry = document.getElementById("inPersonRetry");
-    if (retry) retry.addEventListener("click", loadNearbyCenters);
+    renderCenterResults("Could not load nearby Sahaja Yoga Centers.", [], { muted: true });
+  } finally {
+    setInPersonBusy(false);
+  }
+}
+
+async function searchCentersByCity(raw) {
+  const query = String(raw || "").trim();
+  const host = inPersonResultsEl();
+  if (!query || !host || inPersonBusy()) return;
+  setInPersonBusy(true);
+  setInPersonMode("city");
+  setUseLocationVisible(true);
+  host.innerHTML = `<p class="muted nearby-status">Finding Sahaja Yoga Centers near ${escapeHtml(query)}…</p>`;
+  try {
+    const miles = radiusMilesFromInput();
+    const radiusKm = miles * MILES_TO_KM;
+    const { data } = await fetchJson(
+      `/api/centers/search?q=${encodeURIComponent(query)}&radiusKm=${encodeURIComponent(radiusKm)}`
+    );
+    const results = Array.isArray(data.results) ? data.results : [];
+    const cityInput = document.getElementById("inPersonCity");
+    if (cityInput) cityInput.value = "";
+    if (!results.length) {
+      renderCenterResults(`No Sahaja Yoga Centers found near ${query}.`, [], { muted: true });
+    } else {
+      renderCenterResults(`Sahaja Yoga Centers near ${query}`, results);
+    }
+  } catch (_) {
+    renderCenterResults("Could not search for Sahaja Yoga Centers.", [], { muted: true });
+  } finally {
+    setInPersonBusy(false);
+  }
+}
+
+function bindInPersonSection() {
+  const tile = document.getElementById("inPersonTile");
+  if (!tile) return;
+  tile.addEventListener("toggle", () => {
+    if (!tile.open) return;
+    if (inPersonMode() === "city") return;
+    const host = inPersonResultsEl();
+    const hasRows = Boolean(host && host.querySelector(".nearby-center"));
+    if (!hasRows) loadNearbyCenters();
+  });
+  const form = document.getElementById("inPersonCityForm");
+  if (form) {
+    const submitCitySearch = (event) => {
+      if (event) event.preventDefault();
+      const input = document.getElementById("inPersonCity");
+      searchCentersByCity(input && input.value);
+    };
+    form.addEventListener("submit", submitCitySearch);
+    form.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter") return;
+      event.preventDefault();
+      submitCitySearch(event);
+    });
+  }
+  const useLocation = document.getElementById("inPersonUseLocationBtn");
+  if (useLocation) {
+    useLocation.addEventListener("click", () => {
+      loadNearbyCenters();
+    });
   }
 }
 
@@ -277,17 +419,17 @@ function loadCenterDetailHtml(id) {
   return pending;
 }
 
-async function toggleCenterDetail(row, button) {
+async function toggleCenterDetail(row, link) {
   const host = row.querySelector(".nearby-detail");
-  const open = button.getAttribute("aria-expanded") === "true";
+  const open = link.getAttribute("aria-expanded") === "true";
   if (open) {
     host.hidden = true;
-    button.setAttribute("aria-expanded", "false");
-    button.setAttribute("aria-label", "Show details");
+    link.setAttribute("aria-expanded", "false");
+    link.textContent = "Show More";
     return;
   }
-  button.setAttribute("aria-expanded", "true");
-  button.setAttribute("aria-label", "Hide details");
+  link.setAttribute("aria-expanded", "true");
+  link.textContent = "Show Less";
   host.hidden = false;
   const id = row.dataset.centerId;
   if (centerDetailCache.has(id)) {
@@ -299,12 +441,12 @@ async function toggleCenterDetail(row, button) {
   }
   try {
     const html = await loadCenterDetailHtml(id);
-    if (button.getAttribute("aria-expanded") !== "true") return;
+    if (link.getAttribute("aria-expanded") !== "true") return;
     host.innerHTML = html;
     host.dataset.loaded = "1";
   } catch (_) {
-    if (button.getAttribute("aria-expanded") !== "true") return;
-    host.innerHTML = `<div class="muted" style="font-size:13px">Could not load the center details.</div>`;
+    if (link.getAttribute("aria-expanded") !== "true") return;
+    host.innerHTML = `<div class="muted" style="font-size:13px">Could not load the Sahaja Yoga Center details.</div>`;
   }
 }
 
@@ -404,15 +546,7 @@ export async function showLive() {
     card.addEventListener("click", () => openYouTube(items[index]));
   });
 
-  const inPerson = document.getElementById("inPersonTile");
-  if (inPerson) {
-    inPerson.addEventListener("toggle", () => {
-      if (inPerson.open && !inPerson.dataset.loaded) {
-        inPerson.dataset.loaded = "1";
-        loadNearbyCenters();
-      }
-    });
-  }
+  bindInPersonSection();
 
   if (session) {
     startCountdownTimer(session.starts_at, session.status === "live");

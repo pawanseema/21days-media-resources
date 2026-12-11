@@ -60,8 +60,8 @@ Smoke against a running service (local or Cloud Run):
 # Nearby (GPS path) — San Jose area example
 curl -sS "$BASE/api/centers/nearby?lat=37.3382&lng=-121.8863&radiusKm=50" | python3 -m json.tool | head
 
-# City fallback
-curl -sS "$BASE/api/centers/search?q=Pune&radiusKm=50" | python3 -m json.tool | head
+# City search (geocode q, then nearby — works even if no center is named after the city)
+curl -sS "$BASE/api/centers/search?q=Tracy,%20CA&radiusKm=402" | python3 -m json.tool | head
 
 # Detail (use an id from search/nearby)
 curl -sS "$BASE/api/centers/485" | python3 -m json.tool | head
