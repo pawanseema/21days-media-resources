@@ -3,6 +3,10 @@ import { openPlayer } from "./player.js";
 
 const RECORDINGS_URL = "/api/recordings";
 
+/** Last `years` index from the API so year chips stay while a season loads. */
+let lastYears = [];
+let selectedYear = null;
+
 function videoRow(sessionLabel, video) {
   const thumb =
     video.youtube_thumbnail_url ||
@@ -52,84 +56,161 @@ function sessionTile(session) {
   const videos = videosNewestFirst(
     (session.videos || []).filter((v) => v && v.video_id)
   );
-  if (!videos.length) return "";
   const count = videos.length;
   const range = sessionDateRange(session);
   const meta = [
     range,
-    `${count} recording${count === 1 ? "" : "s"}`,
+    count
+      ? `${count} recording${count === 1 ? "" : "s"}`
+      : "No recordings yet",
   ]
     .filter(Boolean)
     .join(" · ");
+  const body = videos.length
+    ? videos.map((video) => videoRow(session.label, video)).join("")
+    : `<p class="muted" style="margin:0;padding:0 16px 14px">This session has no recordings in the playlist yet.</p>`;
   return `
     <details class="session-tile">
       <summary>
         <h3>${escapeHtml(session.label || "Session")}</h3>
         <p class="muted" style="margin:4px 0 0">${escapeHtml(meta)}</p>
       </summary>
-      ${videos.map((video) => videoRow(session.label, video)).join("")}
+      ${body}
     </details>
   `;
 }
 
-export async function showRecordings() {
+function yearTabsHtml(years, selected) {
+  if (!years.length) return "";
+  return `
+    <div class="year-tabs" role="tablist" aria-label="Recording years">
+      ${years
+        .map(
+          (entry) => `
+        <button type="button" class="year-tab" role="tab"
+          aria-selected="${Number(entry.year) === Number(selected)}"
+          data-year="${escapeHtml(String(entry.year))}">${escapeHtml(String(entry.year))}</button>`
+        )
+        .join("")}
+    </div>
+  `;
+}
+
+function bindYearTabs(panel) {
+  panel.querySelectorAll(".year-tab").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const year = Number(btn.dataset.year);
+      if (!Number.isFinite(year) || year === selectedYear) return;
+      showRecordings({ year });
+    });
+  });
+}
+
+function bindVideoRows(panel) {
+  panel.querySelectorAll(".session-video").forEach((row) => {
+    row.addEventListener("click", () => {
+      const videoId = row.dataset.videoId;
+      if (!videoId) return;
+      const title = row.querySelector("div > div")?.textContent || "Recording";
+      openPlayer({ videoId, title, sectionTitle: "", startSeconds: 0 });
+    });
+  });
+}
+
+function renderPanel(panel, { years, year, headingHtml, bodyHtml }) {
+  panel.innerHTML = `
+    ${yearTabsHtml(years, year)}
+    ${headingHtml || ""}
+    ${bodyHtml || ""}
+  `;
+  bindYearTabs(panel);
+  bindVideoRows(panel);
+}
+
+function statusHtml(text, spinner = false) {
+  return `<div class="panel-status">${
+    spinner ? `<div class="spinner"></div>` : ""
+  }<p>${escapeHtml(text)}</p></div>`;
+}
+
+export async function showRecordings({ year } = {}) {
   const panel = document.getElementById("panel-recordings");
-  const setLoading = (text) => {
-    panel.innerHTML = `<div class="panel-status"><div class="spinner"></div><p>${escapeHtml(text)}</p></div>`;
-  };
-  setLoading("Loading recordings…");
+  if (year != null) selectedYear = year;
+
+  const headingPlaceholder =
+    selectedYear != null ? `<h2 class="section-heading" style="margin-top:4px">${escapeHtml(String(selectedYear))} recordings</h2>` : "";
+
+  renderPanel(panel, {
+    years: lastYears,
+    year: selectedYear,
+    headingHtml: headingPlaceholder,
+    bodyHtml: statusHtml("Loading recordings…", true),
+  });
 
   let waitPhase = "initial";
   try {
-    const { data } = await fetchJson(RECORDINGS_URL, {}, {
+    const query =
+      selectedYear != null ? `?year=${encodeURIComponent(selectedYear)}` : "";
+    const { data } = await fetchJson(`${RECORDINGS_URL}${query}`, {}, {
       onSlow: () => {
         if (waitPhase === "retrying") return;
         waitPhase = "slow";
-        setLoading(API_MESSAGES.takingLonger);
+        renderPanel(panel, {
+          years: lastYears,
+          year: selectedYear,
+          headingHtml: headingPlaceholder,
+          bodyHtml: statusHtml(API_MESSAGES.takingLonger, true),
+        });
       },
       onRetry: () => {
         waitPhase = "retrying";
-        setLoading(API_MESSAGES.retrying);
+        renderPanel(panel, {
+          years: lastYears,
+          year: selectedYear,
+          headingHtml: headingPlaceholder,
+          bodyHtml: statusHtml(API_MESSAGES.retrying, true),
+        });
       },
     });
-    const sessions = (data.sessions || [])
-      .filter(
-        (session) =>
-          Array.isArray(session.videos) &&
-          session.videos.some((v) => v && v.video_id)
-      )
-      .slice()
-      .sort((a, b) => {
-        const aKey = a.starts_at || a.ends_at || "";
-        const bKey = b.starts_at || b.ends_at || "";
-        return bKey.localeCompare(aKey);
-      });
-    if (!sessions.length) {
-      panel.innerHTML = `<div class="panel-status"><p>No recordings are configured yet.</p></div>`;
-      return;
-    }
+
+    const years = Array.isArray(data.years) ? data.years : lastYears;
+    if (years.length) lastYears = years;
+    selectedYear = Number(data.year) || selectedYear;
+
+    const sessions = (data.sessions || []).slice().sort((a, b) => {
+      const aKey = a.starts_at || a.ends_at || "";
+      const bKey = b.starts_at || b.ends_at || "";
+      return bKey.localeCompare(aKey);
+    });
     const heading = data.title || `${data.year || ""} recordings`;
-    panel.innerHTML = `
+    const headingHtml = `
       <h2 class="section-heading" style="margin-top:4px">${escapeHtml(heading)}</h2>
       <p class="section-sub">Open a session to browse its recordings. Tap a row to play here.</p>
-      ${sessions.map((session) => sessionTile(session)).join("")}
     `;
+    const bodyHtml = sessions.length
+      ? sessions.map((session) => sessionTile(session)).join("")
+      : statusHtml("No recordings are configured yet.");
 
-    panel.querySelectorAll(".session-video").forEach((row) => {
-      row.addEventListener("click", () => {
-        const videoId = row.dataset.videoId;
-        if (!videoId) return;
-        const title = row.querySelector("div > div")?.textContent || "Recording";
-        openPlayer({ videoId, title, sectionTitle: "", startSeconds: 0 });
-      });
+    renderPanel(panel, {
+      years: lastYears,
+      year: selectedYear,
+      headingHtml,
+      bodyHtml,
     });
   } catch (err) {
-    panel.innerHTML = `
+    renderPanel(panel, {
+      years: lastYears,
+      year: selectedYear,
+      headingHtml: headingPlaceholder,
+      bodyHtml: `
       <div class="panel-status">
         <p>${escapeHtml(API_MESSAGES.requestFailed)}</p>
         <button type="button" class="btn secondary" id="recordingsRetry">Retry</button>
       </div>
-    `;
-    document.getElementById("recordingsRetry").addEventListener("click", showRecordings);
+    `,
+    });
+    document.getElementById("recordingsRetry")?.addEventListener("click", () => {
+      showRecordings({ year: selectedYear ?? undefined });
+    });
   }
 }

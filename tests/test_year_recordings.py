@@ -102,6 +102,20 @@ class YearRecordingsTests(unittest.TestCase):
             {
                 "years": [
                     {
+                        "year": 2027,
+                        "title": "21 Days 2027",
+                        "playlist_id": "",
+                        "sessions": [
+                            {
+                                "id": "2027-s1",
+                                "label": "Session 1",
+                                "video_count": 21,
+                                "start_date": "2027-01-19",
+                                "end_date": "2027-03-30",
+                            }
+                        ],
+                    },
+                    {
                         "year": 2026,
                         "title": "21 Days 2026",
                         "playlist_id": "PLtest",
@@ -149,6 +163,7 @@ class YearRecordingsTests(unittest.TestCase):
             config_path=self.config_path,
             youtube_client=FakeYouTube(items),
             use_cache=False,
+            year=2026,
         )
         self.assertEqual(payload["year"], 2026)
         self.assertEqual(
@@ -178,6 +193,7 @@ class YearRecordingsTests(unittest.TestCase):
             config_path=self.config_path,
             youtube_client=FakeYouTube(items),
             use_cache=False,
+            year=2026,
         )
         by_id = {s["id"]: s for s in payload["sessions"]}
         self.assertEqual(len(by_id["s1"]["videos"]), 1)
@@ -206,6 +222,7 @@ class YearRecordingsTests(unittest.TestCase):
                 },
             ),
             use_cache=False,
+            year=2026,
         )
         all_ids = [
             v["video_id"]
@@ -215,6 +232,49 @@ class YearRecordingsTests(unittest.TestCase):
         self.assertEqual(all_ids, ["old", "mid"])
         self.assertNotIn("sched", all_ids)
         self.assertNotIn("live_now", all_ids)
+
+    def test_default_year_is_newest_and_lists_years(self):
+        payload = resolve_year_recordings(
+            config_path=self.config_path,
+            youtube_client=FakeYouTube([]),
+            use_cache=False,
+        )
+        self.assertEqual(payload["year"], 2027)
+        self.assertEqual(payload["playlist_id"], "")
+        self.assertEqual(
+            [y["year"] for y in payload["years"]],
+            [2027, 2026],
+        )
+        self.assertEqual(payload["sessions"][0]["id"], "2027-s1")
+        self.assertEqual(payload["sessions"][0]["starts_at"], "2027-01-19")
+        self.assertEqual(payload["sessions"][0]["ends_at"], "2027-03-30")
+        self.assertEqual(payload["sessions"][0]["videos"], [])
+
+    def test_empty_playlist_does_not_call_youtube(self):
+        class ExplodingYouTube:
+            def playlistItems(self):
+                raise AssertionError("empty playlist_id should skip YouTube")
+
+            def videos(self):
+                raise AssertionError("empty playlist_id should skip YouTube")
+
+        payload = resolve_year_recordings(
+            config_path=self.config_path,
+            youtube_client=ExplodingYouTube(),
+            use_cache=False,
+            year=2027,
+        )
+        self.assertEqual(payload["year"], 2027)
+        self.assertEqual(payload["sessions"][0]["videos"], [])
+
+    def test_unknown_year_raises(self):
+        with self.assertRaises(ValueError):
+            resolve_year_recordings(
+                config_path=self.config_path,
+                youtube_client=FakeYouTube([]),
+                use_cache=False,
+                year=2019,
+            )
 
 
 if __name__ == "__main__":

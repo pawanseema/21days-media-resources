@@ -472,10 +472,29 @@ def api_live_recent():
 @app.route("/api/recordings", methods=["GET"])
 def api_recordings():
     """
-    Latest year playlist sliced into configured sessions (oldest videos first).
+    Year playlist sliced into configured sessions (oldest videos first).
+
+    Optional ``year`` query selects a configured year; default is newest.
     """
     try:
-        return jsonify(resolve_year_recordings()), 200
+        year_raw = request.args.get("year")
+        year = None
+        if year_raw not in (None, ""):
+            try:
+                year = int(year_raw)
+            except (TypeError, ValueError):
+                return jsonify({
+                    "error": "invalid_year",
+                    "message": "year must be an integer",
+                }), 400
+        return jsonify(resolve_year_recordings(year=year)), 200
+    except ValueError as e:
+        msg = str(e)
+        code = 404 if "Unknown recordings year" in msg else 400
+        return jsonify({
+            "error": "unknown_year" if code == 404 else "invalid_config",
+            "message": msg,
+        }), code
     except Exception as e:
         return _youtube_error_response(e)
 

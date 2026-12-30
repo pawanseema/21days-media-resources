@@ -37,7 +37,8 @@ _VIDEOS_LIST_CHUNK = 50
 DEFAULT_CONFIG_PATH = _PROJECT_ROOT / "config" / "year_playlists.json"
 CACHE_TTL_SECONDS = 180
 
-_cache: Dict[str, Any] = {"expires_at": 0.0, "payload": None}
+# Per-year payload cache (YouTube playlist fetch).
+_cache: Dict[int, Dict[str, Any]] = {}
 
 
 def _load_config(path: Optional[Path] = None) -> Dict[str, Any]:
@@ -54,10 +55,34 @@ def _load_config(path: Optional[Path] = None) -> Dict[str, Any]:
     return data
 
 
-def _latest_year(config: Dict[str, Any]) -> Dict[str, Any]:
+def _year_entries(config: Dict[str, Any]) -> List[Dict[str, Any]]:
     years = [y for y in (config.get("years") or []) if isinstance(y, dict)]
     years.sort(key=lambda y: int(y.get("year") or 0), reverse=True)
-    return years[0]
+    return years
+
+
+def _years_index(config: Dict[str, Any]) -> List[Dict[str, Any]]:
+    return [
+        {
+            "year": int(y.get("year") or 0),
+            "title": (y.get("title") or "").strip() or str(int(y.get("year") or 0)),
+        }
+        for y in _year_entries(config)
+        if int(y.get("year") or 0)
+    ]
+
+
+def _year_config(config: Dict[str, Any], year: Optional[int] = None) -> Dict[str, Any]:
+    years = _year_entries(config)
+    if not years:
+        raise ValueError("year_playlists.json has no years")
+    if year is None:
+        return years[0]
+    want = int(year)
+    for entry in years:
+        if int(entry.get("year") or 0) == want:
+            return entry
+    raise ValueError(f"Unknown recordings year {year}")
 
 
 def _past_recording_ids(youtube, video_ids: List[str]) -> set:
@@ -190,44 +215,9 @@ def _config_session_date(raw: Any) -> Optional[str]:
     return text
 
 
-def resolve_year_recordings(
-    config_path: Optional[Path] = None,
-    youtube_client=None,
-    use_cache: bool = True,
-) -> Dict[str, Any]:
-    """
-    Latest configured year, playlist videos sliced into sessions.
-
-    Returns {year, title, playlist_id, sessions: [...]}.
-    Session starts_at / ends_at come from config start_date / end_date (static).
-    """
-    global _cache
-
-    if use_cache and youtube_client is None:
-        cached = _cache.get("payload")
-        if cached is not None and time.time() < float(_cache.get("expires_at") or 0):
-            return dict(cached)
-
-    config = _load_config(config_path)
-    year_cfg = _latest_year(config)
-    playlist_id = (year_cfg.get("playlist_id") or "").strip()
-    if not playlist_id:
-        raise ValueError("Latest year is missing playlist_id")
-
-    sessions_cfg = year_cfg.get("sessions") or []
-    if not isinstance(sessions_cfg, list):
-        raise ValueError("sessions must be an array")
-
-    def _resolve() -> List[Dict[str, Any]]:
-        youtube = youtube_client if youtube_client is not None else _get_youtube()
-        return _list_playlist_videos(youtube, playlist_id)
-
-    if youtube_client is not None:
-        videos = _resolve()
-    else:
-        with youtube_io_lock:
-            videos = _call_with_network_retry(_resolve)
-
+def _slice_sessions(
+    sessions_cfg: List[Any], videos: List[Dict[str, Any]]
+) -> List[Dict[str, Any]]:
     cursor = 0
     sessions_out: List[Dict[str, Any]] = []
     for spec in sessions_cfg:
@@ -269,16 +259,66 @@ def resolve_year_recordings(
         ),
         reverse=True,
     )
+    return sessions_out
+
+
+def resolve_year_recordings(
+    config_path: Optional[Path] = None,
+    youtube_client=None,
+    use_cache: bool = True,
+    year: Optional[int] = None,
+) -> Dict[str, Any]:
+    """
+    Playlist videos for one year, sliced into sessions.
+
+    ``year=None`` uses the newest configured year. Empty ``playlist_id``
+    returns the year shell with empty session video lists (tabs can still
+    list upcoming seasons).
+
+    Returns {year, title, playlist_id, years, sessions: [...]}.
+    Session starts_at / ends_at come from config start_date / end_date (static).
+    """
+    config = _load_config(config_path)
+    years_index = _years_index(config)
+    year_cfg = _year_config(config, year)
+    year_num = int(year_cfg.get("year") or 0)
+
+    if use_cache and youtube_client is None:
+        cached = _cache.get(year_num)
+        if cached is not None and time.time() < float(cached.get("expires_at") or 0):
+            payload = dict(cached.get("payload") or {})
+            payload["years"] = years_index
+            return payload
+
+    playlist_id = (year_cfg.get("playlist_id") or "").strip()
+    sessions_cfg = year_cfg.get("sessions") or []
+    if not isinstance(sessions_cfg, list):
+        raise ValueError("sessions must be an array")
+
+    if not playlist_id:
+        videos: List[Dict[str, Any]] = []
+    else:
+
+        def _resolve() -> List[Dict[str, Any]]:
+            youtube = youtube_client if youtube_client is not None else _get_youtube()
+            return _list_playlist_videos(youtube, playlist_id)
+
+        if youtube_client is not None:
+            videos = _resolve()
+        else:
+            with youtube_io_lock:
+                videos = _call_with_network_retry(_resolve)
 
     payload = {
-        "year": int(year_cfg.get("year") or 0),
+        "year": year_num,
         "title": (year_cfg.get("title") or "").strip(),
         "playlist_id": playlist_id,
-        "sessions": sessions_out,
+        "years": years_index,
+        "sessions": _slice_sessions(sessions_cfg, videos),
     }
 
     if use_cache and youtube_client is None:
-        _cache = {
+        _cache[year_num] = {
             "expires_at": time.time() + CACHE_TTL_SECONDS,
             "payload": payload,
         }

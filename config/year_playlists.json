@@ -1,6 +1,20 @@
 {
   "years": [
     {
+      "year": 2027,
+      "title": "21 Days 2027",
+      "playlist_id": "",
+      "sessions": [
+        {
+          "id": "2027-s1",
+          "label": "Session 1",
+          "video_count": 21,
+          "start_date": "2027-01-19",
+          "end_date": "2027-03-30"
+        }
+      ]
+    },
+    {
       "year": 2026,
       "title": "21 Days 2026",
       "playlist_id": "PL2yoRtZOeeuHt7ZbJ1DCK4fDstdy6CxII",

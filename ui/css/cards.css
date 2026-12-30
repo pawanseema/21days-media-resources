@@ -502,6 +502,31 @@
   padding: 8px 12px;
 }
 
+.year-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 4px 0 14px;
+}
+
+.year-tab {
+  border: 1px solid var(--mist);
+  background: var(--list-panel);
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 7px 14px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.year-tab[aria-selected="true"] {
+  background: var(--ink);
+  color: #fff;
+  border-color: var(--ink);
+}
+
 .session-tile {
   background: var(--list-panel);
   border: 1px solid var(--mist);
