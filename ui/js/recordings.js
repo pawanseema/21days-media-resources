@@ -80,6 +80,12 @@ function sessionTile(session) {
   `;
 }
 
+function headingForYear(year) {
+  const entry = lastYears.find((item) => Number(item.year) === Number(year));
+  if (entry?.title) return entry.title;
+  return year != null ? `${year} recordings` : "Recordings";
+}
+
 function yearTabsHtml(years, selected) {
   if (!years.length) return "";
   return `
@@ -137,8 +143,10 @@ export async function showRecordings({ year } = {}) {
   const panel = document.getElementById("panel-recordings");
   if (year != null) selectedYear = year;
 
-  const headingPlaceholder =
-    selectedYear != null ? `<h2 class="section-heading" style="margin-top:0">${escapeHtml(String(selectedYear))} recordings</h2>` : "";
+  const headingPlaceholder = `
+    <h2 class="section-heading" style="margin-top:0">${escapeHtml(headingForYear(selectedYear))}</h2>
+    <p class="section-sub">Open a session to browse its recordings. Tap a row to play here.</p>
+  `;
 
   renderPanel(panel, {
     years: lastYears,
