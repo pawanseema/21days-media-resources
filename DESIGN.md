@@ -337,6 +337,7 @@ Uses **fused** scoring from `postprocess.py` (embedding + keyword + rank positio
 | GET | `/api/live/recent` | Latest completed livestream per channel (~72h) |
 | GET | `/api/recordings` | Year playlist sliced into sessions (`?year=` optional; default newest). Payload includes `years` for Recordings sub-tabs. |
 | GET | `/api/wisdom/topics` | Shared Wisdom tab topics |
+| GET | `/api/notices` | Active in-app banners from `config/notices.json` (time-windowed) |
 | GET | `/api/centers/nearby` | SY Centers near `lat`/`lng` within `radiusKm` (default 50) |
 | GET | `/api/centers/search` | Geocode city `q`, then SY Centers within `radiusKm` of that point (optional `lat`/`lng` bias) |
 | GET | `/api/centers/<id>` | One center detail (proxied from SY Centers) |
@@ -414,6 +415,7 @@ Implemented with OpenAI chat models and structured prompts in `video_search.py` 
 | Live sessions | `config/live_sessions.json` |
 | Year playlists | `config/year_playlists.json` |
 | Wisdom topics | `config/wisdom_topics.json` |
+| In-app notices | `config/notices.json` |
 | SY Centers cache | In-memory from `sycenters.org/api/cache`; TTL `CENTERS_CACHE_TTL_HOURS` (default 24) |
 | Centers catalog | `CENTERS_BACKEND=sycenters` (default) or `sahaja_atlas`; optional `?source=` |
 | Sahaja Atlas key | `SAHAJA_ATLAS_API_KEY` or gitignored `sahaja_atlas_app_key.txt` |

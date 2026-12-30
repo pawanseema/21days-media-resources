@@ -25,6 +25,7 @@ from api.live_sessions import (
 )
 from api.year_recordings import resolve_year_recordings
 from api.wisdom_topics import load_wisdom_topics
+from api.notices import list_active_notices
 from api.centers import (
     default_radius_km,
     get_center_detail,
@@ -497,6 +498,25 @@ def api_recordings():
         }), code
     except Exception as e:
         return _youtube_error_response(e)
+
+
+@app.route("/api/notices", methods=["GET"])
+def api_notices():
+    """
+    Active in-app / website banners from config/notices.json.
+
+    Override path with NOTICES_CONFIG. Windowed by starts_at / ends_at.
+    """
+    try:
+        return jsonify(list_active_notices()), 200
+    except ValueError as e:
+        return jsonify({"error": "invalid_config", "message": str(e)}), 400
+    except Exception as e:
+        print(f"Error in notices endpoint: {e}", flush=True)
+        return jsonify({
+            "error": "Internal server error",
+            "message": str(e),
+        }), 500
 
 
 @app.route("/api/wisdom/topics", methods=["GET"])

@@ -1,0 +1,13 @@
+{
+  "notices": [
+    {
+      "id": "2027-s1-start",
+      "title": "New session starting soon",
+      "body": "Session 1 of 21 Days 2027 begins Tuesday, January 19.",
+      "starts_at": "2026-12-30",
+      "ends_at": "2027-01-20",
+      "cta_label": "Open Upcoming",
+      "cta": "live"
+    }
+  ]
+}
