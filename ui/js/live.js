@@ -99,7 +99,6 @@ function emptyCard() {
   return `
     <article class="empty-card" style="text-align:center;padding:28px 20px">
       <h2 style="margin:0 0 8px">No live or upcoming session right now</h2>
-      <p class="muted" style="margin:0">We look ahead 72 hours for the next stream.</p>
     </article>
   `;
 }
@@ -587,7 +586,7 @@ export async function showLive() {
     <div id="recentList" class="${items.length ? "recent-list" : ""}">
       ${items.length
         ? items.map(recentCard).join("")
-        : `<p class="muted">No recent recordings in the last 72 hours.</p>`}
+        : `<p class="muted">No recent recordings</p>`}
     </div>
     ${inPersonSection()}
   `;

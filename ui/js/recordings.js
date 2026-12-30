@@ -68,7 +68,7 @@ function sessionTile(session) {
     .join(" · ");
   const body = videos.length
     ? videos.map((video) => videoRow(session.label, video)).join("")
-    : `<p class="muted" style="margin:0;padding:0 16px 14px">This session has no recordings in the playlist yet.</p>`;
+    : `<p class="muted" style="margin:0;padding:0 16px 14px">This session has no recordings yet.</p>`;
   return `
     <details class="session-tile">
       <summary>
