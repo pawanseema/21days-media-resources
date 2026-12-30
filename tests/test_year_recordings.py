@@ -46,9 +46,10 @@ class FakePlaylistItems:
 
 
 class FakeVideos:
-    def __init__(self, live_by_id=None):
+    def __init__(self, live_by_id=None, live_details_by_id=None):
         # video_id -> liveBroadcastContent (default "none" = past / VOD)
         self._live_by_id = live_by_id or {}
+        self._live_details_by_id = live_details_by_id or {}
 
     def list(self, **kwargs):
         parent = self
@@ -66,7 +67,10 @@ class FakeVideos:
                             "liveBroadcastContent": live_bc,
                         },
                     }
-                    if live_bc == "upcoming":
+                    details = parent._live_details_by_id.get(vid)
+                    if details:
+                        item["liveStreamingDetails"] = details
+                    elif live_bc == "upcoming":
                         item["liveStreamingDetails"] = {
                             "scheduledStartTime": "2099-01-01T00:00:00Z",
                         }
@@ -82,15 +86,16 @@ class FakeVideos:
 
 
 class FakeYouTube:
-    def __init__(self, items, live_by_id=None):
+    def __init__(self, items, live_by_id=None, live_details_by_id=None):
         self._items = items
         self._live_by_id = live_by_id or {}
+        self._live_details_by_id = live_details_by_id or {}
 
     def playlistItems(self):
         return FakePlaylistItems(self._items)
 
     def videos(self):
-        return FakeVideos(self._live_by_id)
+        return FakeVideos(self._live_by_id, self._live_details_by_id)
 
 
 class YearRecordingsTests(unittest.TestCase):
@@ -266,6 +271,42 @@ class YearRecordingsTests(unittest.TestCase):
         )
         self.assertEqual(payload["year"], 2027)
         self.assertEqual(payload["sessions"][0]["videos"], [])
+
+    def test_uses_scheduled_go_live_not_youtube_publish(self):
+        items = [
+            _item("day1", "Day 1", 1),
+            _item("day2", "Day 2", 2),
+        ]
+        payload = resolve_year_recordings(
+            config_path=self.config_path,
+            youtube_client=FakeYouTube(
+                items,
+                live_details_by_id={
+                    "day1": {
+                        "scheduledStartTime": "2026-01-24T14:30:00Z",
+                        "actualStartTime": "2026-01-24T14:32:00Z",
+                    },
+                    "day2": {
+                        "scheduledStartTime": "2026-01-25T14:30:00Z",
+                        "actualStartTime": "2026-01-25T14:31:00Z",
+                    },
+                },
+            ),
+            use_cache=False,
+            year=2026,
+        )
+        by_id = {
+            v["video_id"]: v
+            for s in payload["sessions"]
+            for v in s["videos"]
+        }
+        self.assertTrue(by_id["day1"]["published_at"].startswith("2026-01-24T14:30:00"))
+        self.assertTrue(by_id["day2"]["published_at"].startswith("2026-01-25T14:30:00"))
+        # Oldest scheduled first inside Session 1 (video_count 2).
+        self.assertEqual(
+            [v["video_id"] for v in payload["sessions"][2]["videos"]],
+            ["day1", "day2"],
+        )
 
     def test_unknown_year_raises(self):
         with self.assertRaises(ValueError):

@@ -85,15 +85,15 @@ def _year_config(config: Dict[str, Any], year: Optional[int] = None) -> Dict[str
     raise ValueError(f"Unknown recordings year {year}")
 
 
-def _past_recording_ids(youtube, video_ids: List[str]) -> set:
+def _live_meta_by_id(youtube, video_ids: List[str]) -> Dict[str, Dict[str, Any]]:
     """
-    Return video ids that are finished recordings (not upcoming / live).
+    videos.list for live status and livestream start times.
 
-    playlistItems does not expose liveBroadcastContent, so we resolve status
-    via videos.list. Finished livestreams report liveBroadcastContent=none;
-    scheduled future sessions report upcoming.
+    playlistItems does not expose liveBroadcastContent or liveStreamingDetails.
+    Finished livestreams report liveBroadcastContent=none; scheduled future
+    sessions report upcoming.
     """
-    past: set = set()
+    meta: Dict[str, Dict[str, Any]] = {}
     for i in range(0, len(video_ids), _VIDEOS_LIST_CHUNK):
         chunk = video_ids[i : i + _VIDEOS_LIST_CHUNK]
         if not chunk:
@@ -113,10 +113,43 @@ def _past_recording_ids(youtube, video_ids: List[str]) -> set:
             if not video_id:
                 continue
             snippet = item.get("snippet") or {}
+            live = item.get("liveStreamingDetails") or {}
             live_bc = (snippet.get("liveBroadcastContent") or "").strip().lower()
-            if live_bc in {"upcoming", "live"}:
-                continue
-            past.add(video_id)
+            meta[video_id] = {
+                "past": live_bc not in {"upcoming", "live"},
+                "scheduled_start": _parse_yt_time(live.get("scheduledStartTime")),
+                "actual_start": _parse_yt_time(live.get("actualStartTime")),
+            }
+    return meta
+
+
+def _keep_past_recordings(
+    youtube, videos: List[Dict[str, Any]]
+) -> List[Dict[str, Any]]:
+    """Drop upcoming/live items. Stamp published_at with scheduled go-live."""
+    if not videos:
+        return videos
+    meta = _live_meta_by_id(youtube, [v["video_id"] for v in videos])
+    past: List[Dict[str, Any]] = []
+    skipped = 0
+    for row in videos:
+        info = meta.get(row["video_id"])
+        if not info or not info.get("past"):
+            skipped += 1
+            continue
+        scheduled = info.get("scheduled_start")
+        actual = info.get("actual_start")
+        if isinstance(scheduled, datetime):
+            row = {**row, "published_at": scheduled}
+        elif isinstance(actual, datetime):
+            row = {**row, "published_at": actual}
+        past.append(row)
+    if skipped > 0:
+        print(
+            f"year_recordings: omitting {skipped} upcoming/live playlist "
+            "video(s); Recordings tab is past-only",
+            flush=True,
+        )
     return past
 
 
@@ -166,17 +199,7 @@ def _list_playlist_videos(youtube, playlist_id: str) -> List[Dict[str, Any]]:
             break
 
     if videos:
-        past_ids = _past_recording_ids(
-            youtube, [v["video_id"] for v in videos]
-        )
-        skipped = len(videos) - len(past_ids)
-        if skipped > 0:
-            print(
-                f"year_recordings: omitting {skipped} upcoming/live playlist "
-                "video(s); Recordings tab is past-only",
-                flush=True,
-            )
-        videos = [v for v in videos if v["video_id"] in past_ids]
+        videos = _keep_past_recordings(youtube, videos)
 
     videos.sort(
         key=lambda v: v["published_at"]
@@ -186,6 +209,8 @@ def _list_playlist_videos(youtube, playlist_id: str) -> List[Dict[str, Any]]:
 
 
 def _video_payload(row: Dict[str, Any]) -> Dict[str, Any]:
+    # For livestream VODs this is scheduledStartTime (when it was set to go
+    # live), not YouTube's later VOD publish time.
     published = row.get("published_at")
     return {
         "video_id": row["video_id"],
