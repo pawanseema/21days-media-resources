@@ -12,7 +12,8 @@ import requests
 from config import load_sycenters_access_token, load_sycenters_app_key
 
 DEFAULT_BASE_URL = "https://sycenters.org/api"
-DEFAULT_TIMEOUT_SEC = 30
+DEFAULT_TIMEOUT_SEC = 60
+DEFAULT_USER_AGENT = "21days-media-resources/1.0 (https://www.explore21days.org)"
 
 
 class SyCentersError(Exception):
@@ -39,18 +40,22 @@ def _auth_headers() -> Dict[str, str]:
         "app": app_key,
         "accessToken": access_token,
         "Accept": "application/json",
+        "User-Agent": DEFAULT_USER_AGENT,
     }
 
 
 def _get(path: str, *, timeout: float = DEFAULT_TIMEOUT_SEC) -> Any:
     url = f"{_base_url()}{path}"
     try:
-        response = requests.get(
+        session = requests.Session()
+        session.trust_env = False
+        response = session.get(
             url,
             headers=_auth_headers(),
             timeout=timeout,
         )
     except requests.RequestException as exc:
+        print(f"SY Centers request failed: {exc}", flush=True)
         raise SyCentersError(f"SY Centers request failed: {exc}", status_code=502) from exc
 
     if response.status_code == 401:

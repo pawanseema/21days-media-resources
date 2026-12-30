@@ -501,6 +501,7 @@ def api_wisdom_topics():
 
 def _sycenters_error_response(exc: SyCentersError):
     """Map upstream SY Centers failures without leaking auth headers."""
+    print(f"SY Centers error: {exc}", flush=True)
     code = exc.status_code or 502
     if code == 401:
         return jsonify({"error": "SY Centers unauthorized"}), 502
