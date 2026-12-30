@@ -79,6 +79,23 @@ def load_sycenters_access_token(file_path="sycenters_access_token.txt"):
     return key
 
 
+def load_sahaja_atlas_api_key(file_path="sahaja_atlas_app_key.txt"):
+    """Load Sahaja Atlas API key from env or local gitignored file."""
+    env_key = os.environ.get("SAHAJA_ATLAS_API_KEY", "").strip()
+    if env_key:
+        return env_key
+
+    project_root = _get_project_root()
+    full_path = os.path.join(project_root, file_path)
+    key = _read_key_file(full_path, "Sahaja Atlas API key")
+    if key is None:
+        print(
+            "   Set SAHAJA_ATLAS_API_KEY or create 'sahaja_atlas_app_key.txt' "
+            "with the Clients API key from Sahaj Cloud."
+        )
+    return key
+
+
 def get_chroma_dir():
     """Chroma persist directory: CHROMA_PERSIST_DIR env or resources/chroma_free_store."""
     override = os.environ.get("CHROMA_PERSIST_DIR", "").strip()

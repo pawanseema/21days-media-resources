@@ -99,6 +99,7 @@ class CentersHelpersTests(unittest.TestCase):
         self.assertEqual(ids[0], 3)
         self.assertIn("distanceKm", payload["results"][0])
         self.assertEqual(payload["query"]["radiusKm"], 20)
+        self.assertEqual(payload["query"]["source"], "sycenters")
 
     def test_nearby_excludes_outside_radius(self):
         payload = nearby_centers(37.34, -121.89, radius_km=5, limit=10)
@@ -167,11 +168,12 @@ class CentersHelpersTests(unittest.TestCase):
                 "address": "Ponderosa Park Building",
             },
         }
-        with patch("api.centers.fetch_center", return_value=wrapped):
+        with patch("api.sycenters_backend.fetch_center", return_value=wrapped):
             detail = get_center_detail(3513)
         self.assertEqual(detail["id"], 3513)
         self.assertEqual(detail["name"], "Sunnyvale:South Bay")
         self.assertEqual(detail["timeDay"], "THURSDAY")
+        self.assertEqual(detail["source"], "sycenters")
         self.assertEqual(detail["detail"].get("address"), "Ponderosa Park Building")
 
 

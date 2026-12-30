@@ -1,25 +1,24 @@
 """
-In-memory SY Centers cache with nearby + geocoded city search helpers.
+In-memory nearby + geocoded city search over a switchable centers backend.
+
+Default catalog is SY Centers. Sahaja Atlas is a later backend behind the
+same /api/centers URLs (CENTERS_BACKEND).
 """
 
 from __future__ import annotations
 
 import math
 import os
-import threading
-import time
 from typing import Any, Dict, List, Optional, Tuple
 
-from api.sycenters_client import SyCentersError, fetch_cache, fetch_center
+from api.centers_backend import get_backend, resolve_backend_name
+from api.sycenters_backend import (  # noqa: F401 — tests import these from here
+    reset_cache_for_tests,
+    set_cache_for_tests,
+)
 
 DEFAULT_RADIUS_KM = 50.0
-DEFAULT_CACHE_TTL_HOURS = 24.0
 EARTH_RADIUS_KM = 6371.0
-
-_lock = threading.Lock()
-_cache_centers: List[Dict[str, Any]] = []
-_cache_structure: Any = None
-_cache_fetched_at: float = 0.0
 
 
 def default_radius_km() -> float:
@@ -34,16 +33,10 @@ def default_radius_km() -> float:
 
 
 def cache_ttl_seconds() -> float:
-    raw = os.environ.get("CENTERS_CACHE_TTL_HOURS", "").strip()
-    hours = DEFAULT_CACHE_TTL_HOURS
-    if raw:
-        try:
-            hours = float(raw)
-        except ValueError:
-            hours = DEFAULT_CACHE_TTL_HOURS
-    if hours <= 0:
-        hours = DEFAULT_CACHE_TTL_HOURS
-    return hours * 3600.0
+    """SY Centers snapshot TTL (hours → seconds). Atlas will have its own."""
+    from api.sycenters_backend import cache_ttl_seconds as sy_ttl
+
+    return sy_ttl()
 
 
 def haversine_km(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
@@ -89,49 +82,8 @@ def normalize_list_card(
     return card
 
 
-def reset_cache_for_tests() -> None:
-    """Clear in-memory cache (unit tests only)."""
-    global _cache_centers, _cache_structure, _cache_fetched_at
-    with _lock:
-        _cache_centers = []
-        _cache_structure = None
-        _cache_fetched_at = 0.0
-
-
-def set_cache_for_tests(centers: List[Dict[str, Any]], structure: Any = None) -> None:
-    """Inject cache rows without calling SY Centers (unit tests only)."""
-    global _cache_centers, _cache_structure, _cache_fetched_at
-    with _lock:
-        _cache_centers = list(centers)
-        _cache_structure = structure
-        _cache_fetched_at = time.time()
-
-
-def ensure_cache(*, force: bool = False) -> List[Dict[str, Any]]:
-    """
-    Return cached centers, refreshing from SY Centers when empty or past TTL.
-    """
-    global _cache_centers, _cache_structure, _cache_fetched_at
-    with _lock:
-        now = time.time()
-        fresh = (
-            _cache_centers
-            and (now - _cache_fetched_at) < cache_ttl_seconds()
-            and not force
-        )
-        if fresh:
-            return list(_cache_centers)
-
-    data = fetch_cache()
-    centers = data.get("centers") or []
-    if not isinstance(centers, list):
-        raise SyCentersError("SY Centers /cache missing centers list", status_code=502)
-
-    with _lock:
-        _cache_centers = [c for c in centers if isinstance(c, dict)]
-        _cache_structure = data.get("structure")
-        _cache_fetched_at = time.time()
-        return list(_cache_centers)
+def _query_source(source: Optional[str] = None) -> str:
+    return resolve_backend_name(source)
 
 
 def nearby_centers(
@@ -140,14 +92,16 @@ def nearby_centers(
     *,
     radius_km: Optional[float] = None,
     limit: int = 50,
+    source: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Centers within radius of lat/lng, nearest first."""
     radius = default_radius_km() if radius_km is None else float(radius_km)
     if radius <= 0:
         raise ValueError("radiusKm must be positive")
     limit = max(1, min(int(limit or 50), 200))
+    backend = get_backend(source)
 
-    centers = ensure_cache()
+    centers = backend.list_rows()
     scored: List[Tuple[float, Dict[str, Any]]] = []
     for raw in centers:
         clat = _as_float(raw.get("lat"))
@@ -161,7 +115,12 @@ def nearby_centers(
     scored.sort(key=lambda item: (item[0], str(item[1].get("name") or "").casefold()))
     results = [card for _, card in scored[:limit]]
     return {
-        "query": {"lat": lat, "lng": lng, "radiusKm": radius},
+        "query": {
+            "lat": lat,
+            "lng": lng,
+            "radiusKm": radius,
+            "source": backend.name,
+        },
         "count": len(results),
         "results": results,
     }
@@ -174,6 +133,7 @@ def search_centers(
     limit: int = 50,
     bias_lat: Optional[float] = None,
     bias_lng: Optional[float] = None,
+    source: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     City search: geocode q to lat/lng, then nearby within radiusKm.
@@ -190,6 +150,7 @@ def search_centers(
     if radius <= 0:
         raise ValueError("radiusKm must be positive")
     limit = max(1, min(int(limit or 50), 200))
+    backend_name = _query_source(source)
 
     place = geocode_city(q, bias_lat=bias_lat, bias_lng=bias_lng)
     if place is None:
@@ -198,12 +159,15 @@ def search_centers(
                 "q": q,
                 "radiusKm": radius,
                 "geocodeStatus": "not_found",
+                "source": backend_name,
             },
             "count": 0,
             "results": [],
         }
 
-    payload = nearby_centers(place.lat, place.lng, radius_km=radius, limit=limit)
+    payload = nearby_centers(
+        place.lat, place.lng, radius_km=radius, limit=limit, source=source
+    )
     payload["query"] = {
         "q": q,
         "radiusKm": radius,
@@ -211,35 +175,11 @@ def search_centers(
         "resolvedLng": round(place.lng, 6),
         "resolvedName": place.display_name,
         "geocodeStatus": "ok",
+        "source": payload["query"].get("source") or backend_name,
     }
     return payload
 
 
-def get_center_detail(center_id: int) -> Dict[str, Any]:
-    """Fetch one center from SY and normalize common fields."""
-    payload = fetch_center(center_id)
-    # SY detail wraps the row: { "success": true, "center": { ... } }
-    raw = payload.get("center") if isinstance(payload, dict) else None
-    if not isinstance(raw, dict):
-        raw = payload if isinstance(payload, dict) else {}
-    card = normalize_list_card(raw)
-    # Keep extra SY fields under detail for future UI without leaking auth.
-    extras = {
-        k: v
-        for k, v in raw.items()
-        if k
-        not in {
-            "id",
-            "name",
-            "country",
-            "state",
-            "district",
-            "lat",
-            "lng",
-            "time_day",
-            "time_hour",
-            "timeDay",
-            "timeHour",
-        }
-    }
-    return {**card, "detail": extras}
+def get_center_detail(center_id: int, *, source: Optional[str] = None) -> Dict[str, Any]:
+    """Fetch one center from the active catalog and normalize common fields."""
+    return get_backend(source).fetch_detail(center_id)

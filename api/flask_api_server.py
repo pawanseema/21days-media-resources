@@ -31,7 +31,9 @@ from api.centers import (
     nearby_centers,
     search_centers,
 )
+from api.centers_backend import AtlasBackendNotReadyError
 from api.geocode import GeocodeError
+from api.sahaja_atlas_client import SahajaAtlasError
 from api.sycenters_client import SyCentersError
 
 app = Flask(__name__)
@@ -509,12 +511,30 @@ def _sycenters_error_response(exc: SyCentersError):
     return jsonify({"error": "SY Centers unavailable"}), 502
 
 
+def _sahaja_atlas_error_response(exc: SahajaAtlasError):
+    """Map upstream Sahaja Atlas failures without leaking auth headers."""
+    code = exc.status_code or 502
+    if code == 401 or code == 403:
+        return jsonify({"error": "Sahaja Atlas unauthorized"}), 502
+    if code == 404:
+        return jsonify({"error": "Center not found"}), 404
+    if code == 503:
+        return jsonify({"error": str(exc)}), 503
+    return jsonify({"error": "Sahaja Atlas unavailable"}), 502
+
+
+def _centers_source_arg():
+    raw = (request.args.get("source") or "").strip()
+    return raw or None
+
+
 @app.route("/api/centers/nearby", methods=["GET"])
 def api_centers_nearby():
     """
     Centers near lat/lng within radiusKm (default 50).
 
-    Query: lat, lng, radiusKm?, limit?
+    Query: lat, lng, radiusKm?, limit?, source?
+    source=sycenters|sahaja_atlas overrides CENTERS_BACKEND (apps omit this).
     """
     try:
         if request.args.get("lat") is None or request.args.get("lng") is None:
@@ -529,10 +549,16 @@ def api_centers_nearby():
         limit_raw = request.args.get("limit", 50)
         limit = int(limit_raw)
 
-        payload = nearby_centers(lat, lng, radius_km=radius_km, limit=limit)
+        payload = nearby_centers(
+            lat, lng, radius_km=radius_km, limit=limit, source=_centers_source_arg()
+        )
         return jsonify(payload), 200
     except ValueError as e:
         return jsonify({"error": str(e)}), 400
+    except AtlasBackendNotReadyError as e:
+        return jsonify({"error": str(e)}), 503
+    except SahajaAtlasError as e:
+        return _sahaja_atlas_error_response(e)
     except SyCentersError as e:
         return _sycenters_error_response(e)
     except Exception as e:
@@ -576,10 +602,15 @@ def api_centers_search():
             limit=limit,
             bias_lat=bias_lat,
             bias_lng=bias_lng,
+            source=_centers_source_arg(),
         )
         return jsonify(payload), 200
     except ValueError as e:
         return jsonify({"error": str(e)}), 400
+    except AtlasBackendNotReadyError as e:
+        return jsonify({"error": str(e)}), 503
+    except SahajaAtlasError as e:
+        return _sahaja_atlas_error_response(e)
     except GeocodeError as e:
         print(f"Geocode error in centers search: {e}", flush=True)
         return jsonify({"error": "Geocoding unavailable"}), 502
@@ -594,7 +625,11 @@ def api_centers_search():
 def api_center_detail(center_id: int):
     """Proxy SY Centers GET /centers/{id} with normalized list fields."""
     try:
-        return jsonify(get_center_detail(center_id)), 200
+        return jsonify(get_center_detail(center_id, source=_centers_source_arg())), 200
+    except AtlasBackendNotReadyError as e:
+        return jsonify({"error": str(e)}), 503
+    except SahajaAtlasError as e:
+        return _sahaja_atlas_error_response(e)
     except SyCentersError as e:
         return _sycenters_error_response(e)
     except Exception as e:

@@ -49,8 +49,12 @@ This project is a **Sahaja Yoga–oriented discovery stack** that:
 │   ├── year_recordings.py
 │   ├── wisdom_topics.py       # GET /api/wisdom/topics
 │   ├── sycenters_client.py    # SY Centers HTTP client (secrets server-side)
+│   ├── sycenters_backend.py   # SY Centers /cache snapshot (default catalog)
+│   ├── sahaja_atlas_client.py # Sahaja Atlas HTTP client (secrets server-side)
+│   ├── sahaja_atlas_backend.py# Atlas GeoJSON snapshot (opt-in catalog)
+│   ├── centers_backend.py     # CENTERS_BACKEND switch (sycenters | sahaja_atlas)
 │   ├── geocode.py             # Nominatim city → lat/lng (city search)
-│   └── centers.py             # Cache + nearby / geocoded city search
+│   └── centers.py             # Nearby / city search over the active catalog
 ├── config/
 │   ├── live_sessions.json
 │   ├── year_playlists.json
@@ -411,6 +415,8 @@ Implemented with OpenAI chat models and structured prompts in `video_search.py` 
 | Year playlists | `config/year_playlists.json` |
 | Wisdom topics | `config/wisdom_topics.json` |
 | SY Centers cache | In-memory from `sycenters.org/api/cache`; TTL `CENTERS_CACHE_TTL_HOURS` (default 24) |
+| Centers catalog | `CENTERS_BACKEND=sycenters` (default) or `sahaja_atlas`; optional `?source=` |
+| Sahaja Atlas key | `SAHAJA_ATLAS_API_KEY` or gitignored `sahaja_atlas_app_key.txt` |
 | City geocode | Nominatim (`GEOCODE_URL`, `GEOCODE_USER_AGENT`); in-memory TTL `GEOCODE_CACHE_TTL_HOURS` |
 
 ---
