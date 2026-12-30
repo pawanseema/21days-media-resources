@@ -623,6 +623,10 @@
   gap: 8px;
 }
 
+.nearby-city-form[hidden] {
+  display: none;
+}
+
 .nearby-city-field {
   display: flex;
   align-items: center;

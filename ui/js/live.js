@@ -178,7 +178,7 @@ function inPersonSection() {
       </summary>
       <div class="nearby-body">
         <div id="inPersonResults"></div>
-        <form class="nearby-city-form" id="inPersonCityForm">
+        <form class="nearby-city-form" id="inPersonCityForm" hidden>
           <label class="nearby-city-field">
             <span class="search-icon" aria-hidden="true">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -261,6 +261,11 @@ function setUseLocationVisible(visible) {
   if (wrap) wrap.hidden = !visible;
 }
 
+function setCitySearchVisible(visible) {
+  const form = document.getElementById("inPersonCityForm");
+  if (form) form.hidden = !visible;
+}
+
 function bindCenterMoreLinks(root) {
   root.querySelectorAll(".nearby-more-link").forEach((link) => {
     link.addEventListener("click", (event) => {
@@ -295,20 +300,18 @@ async function loadNearbyCenters() {
   if (!host || inPersonBusy()) return;
   setInPersonBusy(true);
   setInPersonMode("nearby");
+  setCitySearchVisible(false);
   setUseLocationVisible(false);
   host.innerHTML = `<p class="muted nearby-status">Finding Sahaja Yoga Centers near you…</p>`;
-  const location = await currentPosition();
-  if (!inPersonResultsEl()) {
-    setInPersonBusy(false);
-    return;
-  }
-  if (!location) {
-    renderCenterResults(LOCATION_OFF_MESSAGE, [], { muted: true });
-    setInPersonBusy(false);
-    return;
-  }
-
   try {
+    const location = await currentPosition();
+    if (!inPersonResultsEl()) return;
+    if (!location) {
+      renderCenterResults(LOCATION_OFF_MESSAGE, [], { muted: true });
+      setUseLocationVisible(true);
+      return;
+    }
+
     const { data } = await fetchJson(
       `/api/centers/nearby?lat=${encodeURIComponent(location.lat)}&lng=${encodeURIComponent(location.lng)}&radiusKm=50`
     );
@@ -322,6 +325,7 @@ async function loadNearbyCenters() {
     renderCenterResults("Could not load nearby Sahaja Yoga Centers.", [], { muted: true });
   } finally {
     setInPersonBusy(false);
+    setCitySearchVisible(true);
   }
 }
 
