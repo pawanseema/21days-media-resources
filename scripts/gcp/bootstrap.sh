@@ -112,6 +112,7 @@ ensure_secret_from_file "${SECRET_OPENAI}" "${OPENAI_KEY_PATH}" "${UPDATE_SECRET
 ensure_secret_from_file "${SECRET_YOUTUBE}" "${YOUTUBE_KEY_PATH}" "${UPDATE_SECRETS}"
 ensure_secret_from_file "${SECRET_SYCENTERS_APP}" "${SYCENTERS_APP_KEY_PATH}" "${UPDATE_SECRETS}"
 ensure_secret_from_file "${SECRET_SYCENTERS_TOKEN}" "${SYCENTERS_ACCESS_TOKEN_PATH}" "${UPDATE_SECRETS}"
+ensure_secret_from_file "${SECRET_SAHAJA_ATLAS}" "${SAHAJA_ATLAS_API_KEY_PATH}" "${UPDATE_SECRETS}"
 ensure_admin_secret "${UPDATE_SECRETS}"
 
 # --- Chroma upload (Phase 3 bundled for convenience) ---

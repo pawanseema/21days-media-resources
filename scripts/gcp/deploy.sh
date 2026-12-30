@@ -62,7 +62,7 @@ if ! bucket_exists; then
 fi
 
 for secret in "${SECRET_OPENAI}" "${SECRET_YOUTUBE}" "${SECRET_ADMIN}" \
-  "${SECRET_SYCENTERS_APP}" "${SECRET_SYCENTERS_TOKEN}"; do
+  "${SECRET_SYCENTERS_APP}" "${SECRET_SYCENTERS_TOKEN}" "${SECRET_SAHAJA_ATLAS}"; do
   if ! secret_exists "${secret}"; then
     log_error "Secret missing: ${secret}. Run ./scripts/gcp/bootstrap.sh first."
     exit 1
@@ -84,6 +84,9 @@ fi
 if [[ -n "${LATEST_ANDROID_VERSION:-}" ]]; then
   ENV_VARS="${ENV_VARS},LATEST_ANDROID_VERSION=${LATEST_ANDROID_VERSION}"
 fi
+if [[ -n "${CENTERS_BACKEND:-}" ]]; then
+  ENV_VARS="${ENV_VARS},CENTERS_BACKEND=${CENTERS_BACKEND}"
+fi
 
 log_info "Deploying Cloud Run service: ${SERVICE}"
 gcloud beta run deploy "${SERVICE}" \
@@ -99,7 +102,7 @@ gcloud beta run deploy "${SERVICE}" \
   --timeout="${RUN_TIMEOUT}" \
   --allow-unauthenticated \
   --set-env-vars="${ENV_VARS}" \
-  --set-secrets="OPENAI_API_KEY=${SECRET_OPENAI}:latest,YOUTUBE_API_KEY=${SECRET_YOUTUBE}:latest,ADMIN_API_KEY=${SECRET_ADMIN}:latest,SYCENTERS_APP_KEY=${SECRET_SYCENTERS_APP}:latest,SYCENTERS_ACCESS_TOKEN=${SECRET_SYCENTERS_TOKEN}:latest" \
+  --set-secrets="OPENAI_API_KEY=${SECRET_OPENAI}:latest,YOUTUBE_API_KEY=${SECRET_YOUTUBE}:latest,ADMIN_API_KEY=${SECRET_ADMIN}:latest,SYCENTERS_APP_KEY=${SECRET_SYCENTERS_APP}:latest,SYCENTERS_ACCESS_TOKEN=${SECRET_SYCENTERS_TOKEN}:latest,SAHAJA_ATLAS_API_KEY=${SECRET_SAHAJA_ATLAS}:latest" \
   --add-volume="mount-path=${CHROMA_MOUNT_PATH},type=cloud-storage,bucket=${BUCKET},readonly=false"
 
 SERVICE_URL="$(gcloud run services describe "${SERVICE}" \

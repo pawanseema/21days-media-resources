@@ -242,6 +242,7 @@ check "secret ${SECRET_YOUTUBE}" secret_exists "${SECRET_YOUTUBE}"
 check "secret ${SECRET_ADMIN}" secret_exists "${SECRET_ADMIN}"
 check "secret ${SECRET_SYCENTERS_APP}" secret_exists "${SECRET_SYCENTERS_APP}"
 check "secret ${SECRET_SYCENTERS_TOKEN}" secret_exists "${SECRET_SYCENTERS_TOKEN}"
+check "secret ${SECRET_SAHAJA_ATLAS}" secret_exists "${SECRET_SAHAJA_ATLAS}"
 
 OBJECT_COUNT="$(gcloud storage ls "gs://${BUCKET}/" 2>/dev/null | wc -l | tr -d ' ')"
 if [[ "${OBJECT_COUNT}" -gt 0 ]]; then

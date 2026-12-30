@@ -6,6 +6,10 @@ __pycache__
 .env
 api_key.txt
 openai_api_key.txt
+sycenters_app_key.txt
+sycenters_access_token.txt
+sahaja_atlas_api_key.txt
+sahaja_atlas_app_key.txt
 resources/chroma_free_store
 *.csv
 docs

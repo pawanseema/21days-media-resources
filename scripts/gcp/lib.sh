@@ -42,12 +42,14 @@ load_config() {
   YOUTUBE_KEY_PATH="${PROJECT_ROOT}/${YOUTUBE_KEY_FILE:-api_key.txt}"
   SYCENTERS_APP_KEY_PATH="${PROJECT_ROOT}/${SYCENTERS_APP_KEY_FILE:-sycenters_app_key.txt}"
   SYCENTERS_ACCESS_TOKEN_PATH="${PROJECT_ROOT}/${SYCENTERS_ACCESS_TOKEN_FILE:-sycenters_access_token.txt}"
+  SAHAJA_ATLAS_API_KEY_PATH="${PROJECT_ROOT}/${SAHAJA_ATLAS_API_KEY_FILE:-sahaja_atlas_app_key.txt}"
   CHROMA_MOUNT_PATH="${CHROMA_MOUNT_PATH:-/mnt/chroma_data}"
   SECRET_OPENAI="${SECRET_OPENAI:-openai-api-key}"
   SECRET_YOUTUBE="${SECRET_YOUTUBE:-youtube-api-key}"
   SECRET_ADMIN="${SECRET_ADMIN:-admin-api-key}"
   SECRET_SYCENTERS_APP="${SECRET_SYCENTERS_APP:-sycenters-app-key}"
   SECRET_SYCENTERS_TOKEN="${SECRET_SYCENTERS_TOKEN:-sycenters-access-token}"
+  SECRET_SAHAJA_ATLAS="${SECRET_SAHAJA_ATLAS:-sahaja-atlas-api-key}"
 }
 
 gcloud_project() {
