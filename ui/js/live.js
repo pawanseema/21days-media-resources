@@ -230,6 +230,9 @@ function detailLine(text) {
 const LOCATION_OFF_MESSAGE =
   "Turn on location to find Sahaja Yoga Centers near you.";
 
+const LISTING_DISCLAIMER =
+  "Please call the center to confirm the date and time before you go.";
+
 function inPersonTileEl() {
   return document.getElementById("inPersonTile");
 }
@@ -388,23 +391,77 @@ function bindInPersonSection() {
       loadNearbyCenters();
     });
   }
+  if (!document.body.dataset.nearbyInfoDocBound) {
+    document.body.dataset.nearbyInfoDocBound = "1";
+    document.addEventListener("click", () => {
+      document.querySelectorAll(".nearby-info-wrap.is-open").forEach((wrap) => {
+        wrap.classList.remove("is-open");
+        const btn = wrap.querySelector(".nearby-info-btn");
+        if (btn) btn.setAttribute("aria-expanded", "false");
+      });
+    });
+  }
+}
+
+function listingDisclaimerHtml() {
+  return `
+    <span class="nearby-info-wrap">
+      <button type="button" class="nearby-info-btn" aria-label="Confirm before you go" aria-expanded="false">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <circle cx="12" cy="12" r="9"></circle>
+          <path d="M12 11v6"></path>
+          <circle cx="12" cy="8" r="1.1" fill="currentColor" stroke="none"></circle>
+        </svg>
+      </button>
+      <span class="nearby-info-tip" role="tooltip">${escapeHtml(LISTING_DISCLAIMER)}</span>
+    </span>
+  `;
 }
 
 function centerDetailHtml(data) {
   const detail = data.detail || {};
   const lat = data.lat;
   const lng = data.lng;
+  const phone = detail.contact_1_phone || "";
   const maps =
     lat != null && lng != null
       ? `<div style="margin-top:6px"><a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(lat)},${encodeURIComponent(lng)}" target="_blank" rel="noopener noreferrer" style="font-weight:700;font-size:13px">Open in Maps</a></div>`
       : "";
+  const phoneBlock = phone
+    ? `<div class="nearby-detail-confirm">${detailLine(phone)}${listingDisclaimerHtml()}</div>`
+    : `<div class="nearby-detail-confirm">${listingDisclaimerHtml()}</div>`;
   return `
     ${detailLine(detail.address || "")}
     ${detailLine(detail.contact_1_name || "")}
-    ${detailLine(detail.contact_1_phone || "")}
+    ${phoneBlock}
     ${detailLine(detail.contact_1_email || "")}
     ${maps}
   `;
+}
+
+function bindDisclaimerTips(root) {
+  if (!root) return;
+  root.querySelectorAll(".nearby-info-wrap").forEach((wrap) => {
+    if (wrap.dataset.bound === "1") return;
+    wrap.dataset.bound = "1";
+    const btn = wrap.querySelector(".nearby-info-btn");
+    const setOpen = (open) => {
+      wrap.classList.toggle("is-open", open);
+      if (btn) btn.setAttribute("aria-expanded", open ? "true" : "false");
+    };
+    wrap.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      const willOpen = !wrap.classList.contains("is-open");
+      document.querySelectorAll(".nearby-info-wrap.is-open").forEach((other) => {
+        if (other === wrap) return;
+        other.classList.remove("is-open");
+        const otherBtn = other.querySelector(".nearby-info-btn");
+        if (otherBtn) otherBtn.setAttribute("aria-expanded", "false");
+      });
+      setOpen(willOpen);
+    });
+  });
 }
 
 function loadCenterDetailHtml(id) {
@@ -438,6 +495,7 @@ async function toggleCenterDetail(row, link) {
   const id = row.dataset.centerId;
   if (centerDetailCache.has(id)) {
     host.innerHTML = centerDetailCache.get(id);
+    bindDisclaimerTips(host);
     return;
   }
   if (!host.dataset.loaded) {
@@ -448,6 +506,7 @@ async function toggleCenterDetail(row, link) {
     if (link.getAttribute("aria-expanded") !== "true") return;
     host.innerHTML = html;
     host.dataset.loaded = "1";
+    bindDisclaimerTips(host);
   } catch (_) {
     if (link.getAttribute("aria-expanded") !== "true") return;
     host.innerHTML = `<div class="muted" style="font-size:13px">Could not load the Sahaja Yoga Center details.</div>`;

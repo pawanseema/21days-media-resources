@@ -510,6 +510,64 @@
   overflow: hidden;
 }
 
+#inPersonTile {
+  overflow: visible;
+}
+
+.nearby-detail-confirm {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.nearby-info-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+}
+
+.nearby-info-btn {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted-ink);
+  cursor: help;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.nearby-info-btn svg {
+  display: block;
+}
+
+.nearby-info-tip {
+  display: none;
+  position: absolute;
+  z-index: 6;
+  top: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(260px, 72vw);
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.35;
+  box-shadow: 0 8px 20px rgba(19, 59, 91, 0.18);
+}
+
+.nearby-info-wrap:hover .nearby-info-tip,
+.nearby-info-wrap:focus-within .nearby-info-tip,
+.nearby-info-wrap.is-open .nearby-info-tip {
+  display: block;
+}
+
 .session-tile summary {
   list-style: none;
   cursor: pointer;
