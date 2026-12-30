@@ -138,7 +138,7 @@ export async function showRecordings({ year } = {}) {
   if (year != null) selectedYear = year;
 
   const headingPlaceholder =
-    selectedYear != null ? `<h2 class="section-heading" style="margin-top:4px">${escapeHtml(String(selectedYear))} recordings</h2>` : "";
+    selectedYear != null ? `<h2 class="section-heading" style="margin-top:0">${escapeHtml(String(selectedYear))} recordings</h2>` : "";
 
   renderPanel(panel, {
     years: lastYears,
@@ -184,7 +184,7 @@ export async function showRecordings({ year } = {}) {
     });
     const heading = data.title || `${data.year || ""} recordings`;
     const headingHtml = `
-      <h2 class="section-heading" style="margin-top:4px">${escapeHtml(heading)}</h2>
+      <h2 class="section-heading" style="margin-top:0">${escapeHtml(heading)}</h2>
       <p class="section-sub">Open a session to browse its recordings. Tap a row to play here.</p>
     `;
     const bodyHtml = sessions.length

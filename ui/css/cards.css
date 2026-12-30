@@ -505,8 +505,16 @@
 .year-tabs {
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   gap: 8px;
-  margin: 4px 0 14px;
+  margin: 0 0 4px;
+}
+
+@media (min-width: 768px) {
+  /* Sit the year pills closer to Explore / Upcoming / Recordings. */
+  .app-main:has(#panel-recordings:not([hidden])) {
+    padding-top: 8px;
+  }
 }
 
 .year-tab {
@@ -514,10 +522,11 @@
   background: var(--list-panel);
   color: var(--ink);
   border-radius: 999px;
-  padding: 7px 14px;
+  padding: 3.6px 10.8px;
   font: inherit;
-  font-size: 14px;
+  font-size: 12.6px;
   font-weight: 600;
+  line-height: 1.1;
   cursor: pointer;
 }
 
