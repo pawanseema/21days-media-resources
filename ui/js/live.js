@@ -172,7 +172,7 @@ function inPersonSection() {
       <summary>
         <span class="upcoming-heading">
           <span class="upcoming-badge">Upcoming</span>
-          <span class="upcoming-aside">In-person meetings at nearby Sahaja Yoga Centers</span>
+          <span class="upcoming-aside">Nearby in-person meetings</span>
         </span>
       </summary>
       <div class="nearby-body">
