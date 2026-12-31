@@ -475,7 +475,8 @@ def api_recordings():
     """
     Year playlist sliced into configured sessions (oldest videos first).
 
-    Optional ``year`` query selects a configured year; default is newest.
+    Optional ``year`` query selects a configured year. Default is the newest
+    year that has a playlist id (older apps have no year picker).
     """
     try:
         year_raw = request.args.get("year")

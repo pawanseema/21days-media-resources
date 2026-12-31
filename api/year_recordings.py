@@ -77,6 +77,11 @@ def _year_config(config: Dict[str, Any], year: Optional[int] = None) -> Dict[str
     if not years:
         raise ValueError("year_playlists.json has no years")
     if year is None:
+        # Old clients (no ?year=, no year tabs) must get a playlist with
+        # videos. Skip upcoming seasons that have an empty playlist_id.
+        for entry in years:
+            if (entry.get("playlist_id") or "").strip():
+                return entry
         return years[0]
     want = int(year)
     for entry in years:
@@ -296,9 +301,10 @@ def resolve_year_recordings(
     """
     Playlist videos for one year, sliced into sessions.
 
-    ``year=None`` uses the newest configured year. Empty ``playlist_id``
-    returns the year shell with empty session video lists (tabs can still
-    list upcoming seasons).
+    ``year=None`` uses the newest year that has a ``playlist_id`` so older
+    apps without year tabs still receive recordings. Pass ``year`` to load
+    an upcoming empty season. Empty ``playlist_id`` returns the year shell
+    with empty session video lists (tabs can still list upcoming seasons).
 
     Returns {year, title, playlist_id, years, sessions: [...]}.
     Session starts_at / ends_at come from config start_date / end_date (static).

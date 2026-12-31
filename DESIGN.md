@@ -335,7 +335,7 @@ Uses **fused** scoring from `postprocess.py` (embedding + keyword + rank positio
 | GET | `/health` | Health check |
 | GET | `/api/live/sessions` | Current or next live session |
 | GET | `/api/live/recent` | Latest completed livestream per channel (~72h) |
-| GET | `/api/recordings` | Year playlist sliced into sessions (`?year=` optional; default newest). Payload includes `years` for Recordings sub-tabs. |
+| GET | `/api/recordings` | Year playlist sliced into sessions (`?year=` optional; default newest year with a playlist id). Payload includes `years` for Recordings sub-tabs. |
 | GET | `/api/wisdom/topics` | Shared Wisdom tab topics |
 | GET | `/api/notices` | Active in-app banners from `config/notices.json` (time-windowed) |
 | GET | `/api/centers/nearby` | SY Centers near `lat`/`lng` within `radiusKm` (default 50) |

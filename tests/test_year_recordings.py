@@ -238,18 +238,32 @@ class YearRecordingsTests(unittest.TestCase):
         self.assertNotIn("sched", all_ids)
         self.assertNotIn("live_now", all_ids)
 
-    def test_default_year_is_newest_and_lists_years(self):
+    def test_default_year_skips_empty_playlist_and_lists_years(self):
         payload = resolve_year_recordings(
             config_path=self.config_path,
-            youtube_client=FakeYouTube([]),
+            youtube_client=FakeYouTube([_item("old", "Oldest", 40)]),
             use_cache=False,
         )
-        self.assertEqual(payload["year"], 2027)
-        self.assertEqual(payload["playlist_id"], "")
+        # 2027 is newest but has no playlist_id; omit-year clients get 2026.
+        self.assertEqual(payload["year"], 2026)
+        self.assertEqual(payload["playlist_id"], "PLtest")
         self.assertEqual(
             [y["year"] for y in payload["years"]],
             [2027, 2026],
         )
+        self.assertTrue(
+            any(v["video_id"] == "old" for s in payload["sessions"] for v in s["videos"])
+        )
+
+    def test_explicit_empty_year_still_returns_shell(self):
+        payload = resolve_year_recordings(
+            config_path=self.config_path,
+            youtube_client=FakeYouTube([]),
+            use_cache=False,
+            year=2027,
+        )
+        self.assertEqual(payload["year"], 2027)
+        self.assertEqual(payload["playlist_id"], "")
         self.assertEqual(payload["sessions"][0]["id"], "2027-s1")
         self.assertEqual(payload["sessions"][0]["starts_at"], "2027-01-19")
         self.assertEqual(payload["sessions"][0]["ends_at"], "2027-03-30")
